@@ -605,7 +605,16 @@ def purchase_days(anchor: date) -> list[date]:
     return days
 
 
-def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
+def build_records(
+    anchor: date,
+    owner: str = DEV_EMAIL,
+    registrations: list[Registration] = REGISTRATIONS,
+    buyers: list[str] = BUYERS,
+    days: list[date] | None = None,
+) -> list[SeedRecord]:
+    """Every record of the seed. `tool/seed_demo.py` passes a longer list of
+    registrations, other buyer names and its own shopping days (ascending,
+    none after the anchor) for the demo account."""
     catalog = read_catalog(CATALOG)
 
     # Ids are global in PocketBase, so any account other than `dev` salts them
@@ -636,14 +645,14 @@ def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
                 },
             )
 
-    for brand in sorted({r.brand for r in REGISTRATIONS if r.brand}):
+    for brand in sorted({r.brand for r in registrations if r.brand}):
         add("brand", rid("brand", brand), {"name": brand, "active": True})
     for store in STORES:
         add("store", rid("store", store), {"name": store, "active": True})
 
     base_units = {t.name: t.base_unit for ts in catalog.values() for t in ts}
     leaf_ids: dict[str, list[str]] = {}
-    for registration in REGISTRATIONS:
+    for registration in registrations:
         unit = base_units.get(registration.type_name)
         if unit is None:
             raise ValueError(f"Tipo fora do catálogo: {registration.type_name}")
@@ -691,7 +700,7 @@ def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
     # Generic brandless registrations of the catalog, one leaf each.
     purchased = {
         (r.type_name, normalized(r.description))
-        for r in REGISTRATIONS
+        for r in registrations
         if r.brand is None
     }
     for types in catalog.values():
@@ -731,7 +740,7 @@ def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
                 )
 
     # ── Purchases ────────────────────────────────────────────────────────
-    days = purchase_days(anchor)
+    days = purchase_days(anchor) if days is None else days
     bump_from = first_day(anchor, 1)
     # The last purchase, remembered so the H9 trail points at REAL items.
     last_items: dict[str, tuple[str, int]] = {}
@@ -739,7 +748,7 @@ def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
     month_spending: dict[date, int] = {}
     for order, day in enumerate(days):
         store = STORES[order % len(STORES)]
-        buyer = BUYERS[order % len(BUYERS)]
+        buyer = buyers[order % len(buyers)]
         purchase_id = rid("purchase", day.isoformat(), store)
         add(
             "purchase",
@@ -751,7 +760,7 @@ def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
                 "created_at": stored_instant(day, 15),
             },
         )
-        for registration in REGISTRATIONS:
+        for registration in registrations:
             if not registration.bought_on(order):
                 continue
             for index, packaging in enumerate(registration.packagings):
@@ -953,7 +962,10 @@ def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
     return sorted(records, key=lambda r: position[r.collection])
 
 
-def check_catalog(catalog: dict[str, list[CatalogType]]) -> None:
+def check_catalog(
+    catalog: dict[str, list[CatalogType]],
+    registrations: list[Registration] = REGISTRATIONS,
+) -> None:
     categories = list(catalog) + ["Bazar"]
     types = [t.name for ts in catalog.values() for t in ts] + ["Cerveja"]
     for kind, names in (("categoria", categories), ("tipo", types)):
@@ -961,13 +973,16 @@ def check_catalog(catalog: dict[str, list[CatalogType]]) -> None:
         repeated = sorted({k for k in keys if keys.count(k) > 1})
         if repeated:
             raise ValueError(f"Nome de {kind} repetido no catálogo: {repeated}")
-    missing = sorted({r.type_name for r in REGISTRATIONS} - set(types))
+    missing = sorted({r.type_name for r in registrations} - set(types))
     if missing:
         raise ValueError(f"Tipos que faltam em {CATALOG.name}: {missing}")
 
 
-def check_records(records: list[SeedRecord]) -> None:
-    check_catalog(read_catalog(CATALOG))
+def check_records(
+    records: list[SeedRecord],
+    registrations: list[Registration] = REGISTRATIONS,
+) -> None:
+    check_catalog(read_catalog(CATALOG), registrations)
     position = {name: i for i, name in enumerate(COLLECTION_ORDER)}
     seen: dict[str, dict[str, int]] = {name: {} for name in COLLECTION_ORDER}
     for record in records:
