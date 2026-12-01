@@ -9,7 +9,7 @@ PB_DIR := pocketbase
 PB_BIN := $(PB_DIR)/pocketbase
 PB_DATA := $(PB_DIR)/pb_data
 PB_MIGRATIONS := $(PB_DIR)/pb_migrations
-PB_HOST := 127.0.0.1:8095
+PB_HOST := 127.0.0.1:8190
 # Changing PB_VERSION downloads the new binary on the next command.
 PB_STAMP := $(PB_DIR)/.installed-$(PB_VERSION)
 
@@ -82,7 +82,7 @@ $(DEV_CONFIG):
 
 config: $(DEV_CONFIG) ## Create config/dev.json from the example
 
-run-android: $(DEV_CONFIG) ## Run on Android (emulator needs POCKETBASE_URL=http://10.0.2.2:8095)
+run-android: $(DEV_CONFIG) ## Run on Android (emulator needs POCKETBASE_URL=http://10.0.2.2:8190)
 	flutter run -d android --dart-define-from-file=$(DEV_CONFIG)
 
 test: ## Run the Flutter tests

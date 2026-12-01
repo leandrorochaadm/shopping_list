@@ -9,7 +9,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$here/../.."
 
-health_url="http://127.0.0.1:8095/api/health"
+health_url="http://127.0.0.1:8190/api/health"
 
 api_up() { curl -fsS -o /dev/null "$health_url" 2>/dev/null; }
 
@@ -29,7 +29,7 @@ flutter build web --release --dart-define-from-file=config/phone.json
 # Not silenced: with Serve off in the tailnet, this prints the link to turn it
 # on and waits there.
 tailscale serve --bg --https=443 http://127.0.0.1:8080
-tailscale serve --bg --https=8443 http://127.0.0.1:8095
+tailscale serve --bg --https=8443 http://127.0.0.1:8190
 
 echo "open on the iPhone: https://$host"
 python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web
