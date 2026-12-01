@@ -62,26 +62,31 @@ class MainBottomBar extends StatelessWidget {
       color: Theme.of(context).colorScheme.surfaceContainer,
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 80,
-          child: Row(
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    for (final entry in _leftDestinations) destination(entry),
-                  ],
+        // The bar is a fixed 80 high: past 120% the labels would overflow it (as in Material's own
+        // NavigationBar, the labels stop growing).
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.2,
+          child: SizedBox(
+            height: 80,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      for (final entry in _leftDestinations) destination(entry),
+                    ],
+                  ),
                 ),
-              ),
-              const _NewPurchaseButton(),
-              Expanded(
-                child: Row(
-                  children: [
-                    for (final entry in _rightDestinations) destination(entry),
-                  ],
+                const _NewPurchaseButton(),
+                Expanded(
+                  child: Row(
+                    children: [
+                      for (final entry in _rightDestinations) destination(entry),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -173,11 +178,15 @@ class _NewPurchaseButton extends StatelessWidget {
             child: const Icon(Icons.add_shopping_cart),
           ),
           const SizedBox(height: 2), // ui-lint: ignore UI003 fixed layout measure
-          Text(
-            'Lançar',
-            style: Theme.of(
-              context,
-            ).textTheme.labelMedium?.copyWith(color: scheme.onSurface),
+          // The bar is a fixed height: the label shrinks before it overflows.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'Lançar',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onSurface),
+              ),
+            ),
           ),
         ],
       ),

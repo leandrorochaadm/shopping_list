@@ -48,8 +48,10 @@ class PeriodBar extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Wrap, not Row: at 200% font the month names and the title no longer fit side by side.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _MonthShortcut(
                 key: const ValueKey('previous-month'),
@@ -71,8 +73,9 @@ class PeriodBar extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const Text('Período:'),
               _DayField(
@@ -80,8 +83,7 @@ class PeriodBar extends ConsumerWidget {
                 tooltip: 'Data inicial do período',
                 day: period.from,
                 lastDay: lastSelectable,
-                onPicked: (picked) =>
-                    _report(context, notifier.setFrom(picked)),
+                onPicked: (picked) => _report(context, notifier.setFrom(picked)),
               ),
               const Text('a'),
               _DayField(
