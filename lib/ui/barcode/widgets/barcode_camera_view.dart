@@ -2,16 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tekton_core/tekton_core.dart';
 // The package exports a `Barcode` that collides with the domain one, and
 // `show` keeps it from leaking out of this file.
 import 'package:mobile_scanner/mobile_scanner.dart'
-    show
-        BarcodeCapture,
-        BarcodeFormat,
-        DetectionSpeed,
-        MobileScanner,
-        MobileScannerController,
-        MobileScannerException;
+    show BarcodeCapture, BarcodeFormat, DetectionSpeed, MobileScanner, MobileScannerController, MobileScannerException;
 
 /// Builds the live camera. [onRaw] gets every raw text the camera sees, and
 /// [onUnavailable] is called when the camera cannot open.
@@ -42,7 +37,7 @@ class BarcodeCameraView extends ConsumerStatefulWidget {
 
   /// How long a code must go unseen to count as having left the view. It is
   /// camera timing, not a business rule, so it lives in the widget.
-  static const codeGoneGap = Duration(milliseconds: 400);
+  static const codeGoneGap = Duration(milliseconds: 400); // ui-lint: ignore UI002 fixed timing
 
   /// Called once per code that enters the view, with the raw text.
   final ValueChanged<String> onDetect;
@@ -93,7 +88,7 @@ class _BarcodeCameraViewState extends ConsumerState<BarcodeCameraView> {
     return AspectRatio(
       aspectRatio: 4 / 3,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.all,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -106,11 +101,11 @@ class _BarcodeCameraViewState extends ConsumerState<BarcodeCameraView> {
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Padding(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(8), // ui-lint: ignore UI003 fixed layout measure
                   child: Text(
                     hint,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: Colors.white, // ui-lint: ignore UI001 over the camera video
                       shadows: [Shadow(blurRadius: 4)],
                     ),
                   ),

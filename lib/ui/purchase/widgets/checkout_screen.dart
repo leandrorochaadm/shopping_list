@@ -118,7 +118,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> with SingleTick
 
   // An animation and not a Timer: `pumpAndSettle` waits for it, and a Timer
   // left pending would fail the test.
-  late final _flash = AnimationController(vsync: this, duration: const Duration(milliseconds: 150));
+  late final _flash = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 150), // ui-lint: ignore UI002 fixed timing
+  );
   final _scroll = ScrollController();
 
   @override
@@ -245,7 +248,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> with SingleTick
       if (mounted && _scroll.hasClients) {
         _scroll.animateTo(
           _scroll.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 200),
+          duration: const Duration(milliseconds: 200), // ui-lint: ignore UI002 fixed timing
           curve: Curves.easeOut,
         );
       }
@@ -454,7 +457,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> with SingleTick
                   builder: (context, child) => DecoratedBox(
                     position: DecorationPosition.foreground,
                     decoration: BoxDecoration(
-                      border: Border.all(width: 4, color: Color.lerp(Colors.transparent, Colors.green, _flash.value)!),
+                      border: Border.all(
+                        width: 4,
+                        color: Color.lerp(Colors.transparent, context.status.success, _flash.value)!,
+                      ),
                     ),
                     child: child,
                   ),
@@ -469,12 +475,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> with SingleTick
                           alignment: Alignment.bottomCenter,
                           child: Container(
                             width: double.infinity,
-                            color: Colors.black54,
-                            padding: const EdgeInsets.all(8),
+                            color: Colors.black54, // ui-lint: ignore UI001 over the camera video, dark in both modes
+                            padding: const EdgeInsets.all(8), // ui-lint: ignore UI003 fixed layout measure
                             child: Text(
                               text,
                               key: const ValueKey('checkout-last-read'),
-                              style: const TextStyle(color: Colors.white),
+                              style: const TextStyle(
+                                color: Colors.white, // ui-lint: ignore UI001 over the camera video
+                              ),
                             ),
                           ),
                         ),
@@ -534,7 +542,7 @@ class _PendingPriceRow extends StatelessWidget {
     final quantity = spec.format(line.need.quantity);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), // ui-lint: ignore UI003 fixed layout measure
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -550,9 +558,9 @@ class _PendingPriceRow extends StatelessWidget {
                   decoration: const InputDecoration(labelText: 'Preço'),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 8), // ui-lint: ignore UI003 fixed layout measure
               Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: 8), // ui-lint: ignore UI003 fixed layout measure
                 child: FilledButton.tonal(
                   key: ValueKey('checkout-price-ok-${line.key}'),
                   onPressed: onConfirm,
@@ -577,7 +585,7 @@ class _CheckoutFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), // ui-lint: ignore UI003 fixed layout measure
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [

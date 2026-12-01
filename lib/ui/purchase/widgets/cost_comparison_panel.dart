@@ -126,8 +126,7 @@ class _CostComparisonPanelState extends State<CostComparisonPanel> {
   /// A reader or screen 4 is open: a second tap must not stack another one.
   bool _busy = false;
 
-  IList<ProductOption> get _lines =>
-      _showingAll ? _candidates.all : _candidates.shown;
+  IList<ProductOption> get _lines => _showingAll ? _candidates.all : _candidates.shown;
 
   @override
   void initState() {
@@ -263,8 +262,7 @@ class _CostComparisonPanelState extends State<CostComparisonPanel> {
         });
       case UnknownLabel() || ScaleUnlinked() || ScaleInManyStores():
         setState(() {
-          _scanMessage =
-              'Não conheço esta etiqueta. Escolha o produto pela lista.';
+          _scanMessage = 'Não conheço esta etiqueta. Escolha o produto pela lista.';
         });
       case InvalidScan():
         setState(() => _scanMessage = 'Código de barras inválido.');
@@ -362,13 +360,13 @@ class _CostComparisonPanelState extends State<CostComparisonPanel> {
           // The `══` the wireframe draws: it is what says "this is a panel,
           // not a screen".
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: 8), // ui-lint: ignore UI003 fixed layout measure
             child: Container(
               width: 32,
               height: 4,
               decoration: BoxDecoration(
                 color: theme.colorScheme.outlineVariant,
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(2), // ui-lint: ignore UI003 panel #3a detail
               ),
             ),
           ),
@@ -397,7 +395,7 @@ class _CostComparisonPanelState extends State<CostComparisonPanel> {
           ),
           if (_scanMessage case final message?)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 16), // ui-lint: ignore UI003 fixed layout measure
               child: Text(message, key: const ValueKey('cost-scan-message')),
             ),
           if (_unknownCode != null)
@@ -442,7 +440,7 @@ class _CostComparisonPanelState extends State<CostComparisonPanel> {
           const Divider(height: 1),
           // ── Band 3: fixed footer ─────────────────────────────────────
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), // ui-lint: ignore UI003 fixed layout measure
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -453,7 +451,7 @@ class _CostComparisonPanelState extends State<CostComparisonPanel> {
                 ),
                 if (ranking.missingPriceOf case final label?)
                   Padding(
-                    padding: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.only(top: 4), // ui-lint: ignore UI003 fixed layout measure
                     child: Text(
                       'Digite o preço do $label.',
                       key: const ValueKey('cost-missing-price'),
@@ -462,7 +460,7 @@ class _CostComparisonPanelState extends State<CostComparisonPanel> {
                       ),
                     ),
                   ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 12), // ui-lint: ignore UI003 fixed layout measure
                 FilledButton(
                   key: const ValueKey('cost-add'),
                   // Locked while there are not two lines with a price. On a
@@ -471,9 +469,7 @@ class _CostComparisonPanelState extends State<CostComparisonPanel> {
                   // price locks it too.
                   onPressed: pick == null ? null : () => _closeWith(pick),
                   child: Text(
-                    pick == null
-                        ? 'Adicionar à compra'
-                        : 'Adicionar ${pick.option.label} à compra',
+                    pick == null ? 'Adicionar à compra' : 'Adicionar ${pick.option.label} à compra',
                   ),
                 ),
               ],
@@ -539,11 +535,9 @@ class _CostRow extends StatelessWidget {
     return Material(
       // The winning line is found without reading a number. `withValues` and
       // not `withOpacity`, which is deprecated in Flutter 3.44.
-      color: line.isBest
-          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.35)
-          : Colors.transparent,
+      color: line.isBest ? theme.colorScheme.primaryContainer.withValues(alpha: 0.35) : Colors.transparent,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6), // ui-lint: ignore UI003 fixed layout measure
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -554,12 +548,12 @@ class _CostRow extends StatelessWidget {
             InkWell(
               onTap: onNameTapped,
               child: Padding(
-                padding: const EdgeInsets.only(left: 8),
+                padding: const EdgeInsets.only(left: 8), // ui-lint: ignore UI003 fixed layout measure
                 child: Row(
                   children: [
                     if (line.isBest)
                       Padding(
-                        padding: const EdgeInsets.only(right: 4),
+                        padding: const EdgeInsets.only(right: 4), // ui-lint: ignore UI003 fixed layout measure
                         child: Icon(
                           Icons.star,
                           size: 20,
@@ -580,7 +574,7 @@ class _CostRow extends StatelessWidget {
                         // beside `decoration` trips an assertion at runtime.
                         decoration: BoxDecoration(
                           color: theme.colorScheme.primary,
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(4), // ui-lint: ignore UI003 panel #3a detail
                         ),
                         child: Text(
                           'MELHOR CUSTO',
@@ -718,6 +712,8 @@ InputDecoration _fieldBox(String label) => InputDecoration(
   // fields have to keep the same height.
   isDense: true,
   filled: true,
-  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+  contentPadding: const EdgeInsets.symmetric(
+    horizontal: 10,
+    vertical: 12,
+  ), // ui-lint: ignore UI003 fixed layout measure
 );

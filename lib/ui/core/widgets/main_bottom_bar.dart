@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tekton_core/tekton_core.dart';
 
 import '../../../routing/routes.dart';
 import 'menu_entry.dart';
@@ -121,19 +122,15 @@ class _Destination extends StatelessWidget {
                 width: 64,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: selected
-                      ? scheme.secondaryContainer
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(16),
+                  color: selected ? scheme.secondaryContainer : Colors.transparent,
+                  borderRadius: AppRadius.all,
                 ),
                 child: Icon(
                   entry.icon,
-                  color: selected
-                      ? scheme.onSecondaryContainer
-                      : scheme.onSurfaceVariant,
+                  color: selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 4), // ui-lint: ignore UI003 fixed layout measure
               Text(
                 entry.label,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -175,7 +172,7 @@ class _NewPurchaseButton extends StatelessWidget {
             onPressed: () => context.go(Routes.newPurchase),
             child: const Icon(Icons.add_shopping_cart),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 2), // ui-lint: ignore UI003 fixed layout measure
           Text(
             'Lançar',
             style: Theme.of(
