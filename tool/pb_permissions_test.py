@@ -8,8 +8,9 @@ Usage (from anywhere): `uv run tool/pb_permissions_test.py [--pb-bin PATH] [--ve
 
 Starts a throwaway PocketBase (free port, temporary `pb_data`, the project
 migrations), creates users A and B, seeds a full chain of the 13 collections
-for each, and checks collection x operation, the `users` collection, the
-`purchase_item_totals` view and the proofs 0.1 to 0.5. Only talks to 127.0.0.1.
+for each, and checks collection x operation, the `users` collection, the guard
+of the shared demo account, the `purchase_item_totals` view and the proofs
+0.1 to 0.5. Only talks to 127.0.0.1.
 
 Exit codes:
   0  everything passed
@@ -52,6 +53,8 @@ GUEST_RETRY_WAIT_S = 3.5  # the `*:auth` rule is 2 requests per 3 s
 HEALTH_TIMEOUT_S = 15.0
 REFUSED = {400, 403, 404}
 DIR_PREFIX = "shop-pb-perm-"
+# The shared demo account (DemoAccount.email in the app, 1792800500_demo_account_guard.js).
+DEMO_EMAIL = "demo@tektonsoftware.com.br"
 
 
 class ExitCode(IntEnum):
@@ -648,6 +651,63 @@ def check_users(api: Api, superuser: str, a: Session, b: Session, failures: Fail
     failures.observe("token inválido em list", invalid.status_code)
 
 
+def check_demo_guard(api: Api, superuser: str, failures: Failures) -> None:
+    """The demo cannot change its e-mail or password nor delete itself; others still can."""
+
+    def fail(message: str) -> None:
+        failures.add(ExitCode.PERMISSIONS, message)
+
+    base = "/api/collections/users/records"
+    accounts: dict[str, tuple[str, str]] = {}
+    for email in (DEMO_EMAIL, "d@perm.test"):
+        password = secrets.token_urlsafe(9)
+        created = api.request(
+            "POST", base, superuser,
+            {"email": email, "password": password, "passwordConfirm": password, "verified": True},
+        )
+        if created.status_code != 200:
+            raise ServerFailed(f"criar {email} falhou: {created.status_code} {created.text}")
+        accounts[email] = (created.json()["id"], password)
+    demo_id, demo_password = accounts[DEMO_EMAIL]
+    demo = api.auth("users", DEMO_EMAIL, demo_password)
+
+    new_password = "outra-senha-123"
+    tries = {
+        "o próprio e-mail": {"email": "ladrao@perm.test"},
+        "a própria senha": {"oldPassword": demo_password, "password": new_password, "passwordConfirm": new_password},
+    }
+    for label, body in tries.items():
+        response = api.request("PATCH", f"{base}/{demo_id}", demo.token, body)
+        failures.observe(f"demo: trocar {label.split()[-1]}", response.status_code)
+        if response.status_code not in REFUSED:
+            fail(f"a conta demo trocou {label} ({response.status_code})")
+    record = su_get(api, superuser, "users", demo_id)
+    if not record or record.get("email") != DEMO_EMAIL:
+        fail("o e-mail da conta demo mudou")
+    deleted = api.request("DELETE", f"{base}/{demo_id}", demo.token)
+    failures.observe("demo: apagar a si mesma", deleted.status_code)
+    if deleted.status_code not in REFUSED or not su_get(api, superuser, "users", demo_id):
+        fail(f"a conta demo apagou a si mesma ({deleted.status_code})")
+    if api.request("PATCH", f"{base}/{demo_id}", demo.token, {"name": "Visitante"}).status_code != 200:
+        fail("a conta demo não conseguiu mudar o próprio nome")
+    try:
+        api.auth("users", DEMO_EMAIL, demo_password)
+    except ServerFailed:
+        fail("a senha da conta demo mudou")
+
+    other_id, other_password = accounts["d@perm.test"]
+    other = api.auth("users", "d@perm.test", other_password)
+    changed = api.request(
+        "PATCH", f"{base}/{other_id}", other.token,
+        {"oldPassword": other_password, "password": new_password, "passwordConfirm": new_password},
+    )
+    if changed.status_code != 200:
+        fail(f"uma conta comum não conseguiu trocar a própria senha ({changed.status_code})")
+    other = api.auth("users", "d@perm.test", new_password)
+    if api.request("DELETE", f"{base}/{other_id}", other.token).status_code != 204:
+        fail("uma conta comum não conseguiu apagar a si mesma")
+
+
 def check_totals_view(
     api: Api, a: Session, b: Session, ids_a: dict[str, str], failures: Failures, superuser: str
 ) -> None:
@@ -928,6 +988,9 @@ EXPECTED = {
     "B: delete de outro dono": 404,
     "B: create com user de A": 400,
     "users: create": 403,
+    "demo: trocar e-mail": 404,
+    "demo: trocar senha": 404,
+    "demo: apagar a si mesma": 404,
     "login com senha errada": 400,
     "auth-refresh com token inválido": 401,
     "token inválido em list": 200,
@@ -977,6 +1040,7 @@ def run_checks(server: PbServer, verbose: bool, failures: Failures) -> None:
 
     guarded(ExitCode.PERMISSIONS, "matriz", lambda: check_matrix(api, su, a, b, ids_a, ids_b, failures, spares_a, spares_b))
     guarded(ExitCode.PERMISSIONS, "users", lambda: check_users(api, su, a, b, failures))
+    guarded(ExitCode.PERMISSIONS, "demo", lambda: check_demo_guard(api, su, failures))
     guarded(ExitCode.PERMISSIONS, "view", lambda: check_totals_view(api, a, b, ids_a, failures, su))
     guarded(ExitCode.BATCH_CHAIN, "prova 0.1", lambda: prove_batch_chain(api, a, b, ids_a, ids_b, su, failures))
     guarded(ExitCode.RATE_LIMIT, "prova 0.2", lambda: prove_rate_limit(api, a, ids_a, failures))
