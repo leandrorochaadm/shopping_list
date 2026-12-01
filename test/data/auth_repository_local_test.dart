@@ -41,4 +41,21 @@ void main() {
 
     expect(emitted, isEmpty);
   });
+
+  test('knows the e-mail of the session, and forgets it on sign out', () async {
+    final repository = AuthRepositoryLocal(signedIn: false, latency: Duration.zero);
+    addTearDown(repository.dispose);
+    expect(repository.signedInEmail, isNull);
+
+    await repository.signIn(email: 'a@b.test', password: 'x');
+    expect(repository.signedInEmail, 'a@b.test');
+
+    await repository.signOut();
+    expect(repository.signedInEmail, isNull);
+  });
+
+  test('starts with the given e-mail only when signed in', () {
+    expect(AuthRepositoryLocal(email: 'a@b.test').signedInEmail, 'a@b.test');
+    expect(AuthRepositoryLocal(signedIn: false, email: 'a@b.test').signedInEmail, isNull);
+  });
 }

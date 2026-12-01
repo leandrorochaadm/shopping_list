@@ -7,6 +7,11 @@ abstract class AuthRepository {
   /// await anything.
   bool get isSignedIn;
 
+  /// The e-mail of the signed-in account, or null without a session. Read
+  /// again on every [changes] event: it is how the app tells the shared demo
+  /// account apart.
+  String? get signedInEmail;
+
   /// Broadcast. Emits [isSignedIn] every time the session is saved or cleared.
   Stream<bool> get changes;
 

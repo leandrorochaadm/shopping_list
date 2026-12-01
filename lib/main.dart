@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:pocketbase/pocketbase.dart';
 
 import 'config/app_config.dart';
+import 'config/demo_link.dart';
 import 'config/dependencies.dart';
 import 'config/startup.dart';
 import 'data/repositories/auth/auth_repository_remote.dart';
@@ -14,6 +15,7 @@ import 'data/repositories/device_user/device_user_repository_hive.dart';
 import 'data/repositories/purchase_draft/purchase_draft_repository_hive.dart';
 import 'data/services/auth_store_hive.dart';
 import 'routing/router.dart';
+import 'ui/auth/widgets/demo_banner.dart';
 import 'ui/core/app_locale.dart';
 import 'ui/core/themes/app_theme.dart';
 import 'ui/core/widgets/misconfigured_app.dart';
@@ -93,7 +95,15 @@ Future<void> main() async {
         runApp(const MisconfiguredApp.startupFailed());
         return;
       }
-      overrides = [pocketBaseProvider.overrideWithValue(pb), ...overridesRemote];
+      overrides = [
+        pocketBaseProvider.overrideWithValue(pb),
+        // `?demo=1` (portfolio link): sign in as the demo account on its own,
+        // unless a session is already saved on this device.
+        demoAutoStartProvider.overrideWithValue(
+          DemoLink.shouldAutoStart(uri: Uri.base, signedIn: pb.authStore.isValid),
+        ),
+        ...overridesRemote,
+      ];
       usingFakes = false;
     case StartupPlan.fakes:
       overrides = overridesLocal;
@@ -151,7 +161,10 @@ class ShoppingListApp extends ConsumerWidget {
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: appSupportedLocales,
       locale: ptBrLocale,
-      builder: usingFakes ? _fakeDataBanner : null,
+      builder: (context, child) {
+        final screen = DemoBannerFrame(child: child);
+        return usingFakes ? _fakeDataBanner(context, screen) : screen;
+      },
     );
   }
 

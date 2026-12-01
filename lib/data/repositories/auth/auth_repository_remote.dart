@@ -14,6 +14,8 @@ const restoreSessionTimeout = Duration(seconds: 5);
 
 const _wrongCredentialsBody = 'invalid credentials';
 
+const _emailField = 'email';
+
 final class AuthRepositoryRemote implements AuthRepository {
   AuthRepositoryRemote(this._pb);
 
@@ -22,18 +24,22 @@ final class AuthRepositoryRemote implements AuthRepository {
   @override
   bool get isSignedIn => _pb.authStore.isValid;
 
+  @override
+  String? get signedInEmail {
+    if (!_pb.authStore.isValid) return null;
+    final email = _pb.authStore.record?.getStringValue(_emailField) ?? '';
+    return email.isEmpty ? null : email;
+  }
+
   // Not a controller of our own: it would miss the `clear` that
   // `requireSession` does, which only touches the authStore.
   @override
-  Stream<bool> get changes =>
-      _pb.authStore.onChange.map((_) => _pb.authStore.isValid);
+  Stream<bool> get changes => _pb.authStore.onChange.map((_) => _pb.authStore.isValid);
 
   @override
   Future<void> signIn({required String email, required String password}) async {
     try {
-      await _pb
-          .collection(PbCollections.users)
-          .authWithPassword(email, password);
+      await _pb.collection(PbCollections.users).authWithPassword(email, password);
     } on ClientException catch (e, st) {
       // PocketBase answers a wrong password with 400, which the translator
       // would read as a blocked create (403).

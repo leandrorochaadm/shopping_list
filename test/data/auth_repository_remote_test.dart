@@ -19,14 +19,11 @@ http.Response _authOk(DateTime expiresAt) => http.Response(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-MockClient _noRequests() =>
-    MockClient((request) async => fail('no request expected: ${request.url}'));
+MockClient _noRequests() => MockClient((request) async => fail('no request expected: ${request.url}'));
 
-MockClient _answering(http.Response response) =>
-    MockClient((_) async => response);
+MockClient _answering(http.Response response) => MockClient((_) async => response);
 
-void _expire(PocketBase pb) =>
-    pb.authStore.save(fakeAuthToken(DateTime.utc(2000)), pb.authStore.record);
+void _expire(PocketBase pb) => pb.authStore.save(fakeAuthToken(DateTime.utc(2000)), pb.authStore.record);
 
 void main() {
   group('isSignedIn', () {
@@ -46,6 +43,30 @@ void main() {
       final pb = testPocketBase(_noRequests());
       _expire(pb);
       expect(AuthRepositoryRemote(pb).isSignedIn, isFalse);
+    });
+  });
+
+  group('signedInEmail', () {
+    test('is the e-mail of the signed-in record', () async {
+      final pb = testPocketBase(_answering(_authOk(DateTime.utc(2100))), signedIn: false);
+      final repository = AuthRepositoryRemote(pb);
+
+      await repository.signIn(email: 'a@b.test', password: 'secret123');
+
+      expect(repository.signedInEmail, 'a@b.test');
+    });
+
+    test('is null without a session, with an expired one, or without an e-mail', () {
+      expect(AuthRepositoryRemote(testPocketBase(_noRequests(), signedIn: false)).signedInEmail, isNull);
+      // The helper's record carries no e-mail.
+      expect(AuthRepositoryRemote(testPocketBase(_noRequests())).signedInEmail, isNull);
+
+      final pb = testPocketBase(_answering(_authOk(DateTime.utc(2100))), signedIn: false);
+      pb.authStore.save(
+        fakeAuthToken(DateTime.utc(2000)),
+        RecordModel.fromJson(recordJson(testUserId, {'email': 'a@b.test'})),
+      );
+      expect(AuthRepositoryRemote(pb).signedInEmail, isNull);
     });
   });
 

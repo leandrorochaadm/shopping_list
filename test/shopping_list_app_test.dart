@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shopping_list/domain/models/demo_account.dart';
 import 'package:shopping_list/main.dart';
 
 import 'helpers/auth.dart';
@@ -114,5 +115,24 @@ void main() {
 
     expect(find.text('Quem está usando?'), findsOneWidget);
     expect(find.text('Lista de compras'), findsNothing);
+  });
+
+  testWidgets('puts the demo banner above the screen for the demo account', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deviceUserOverride(),
+          authOverride(email: DemoAccount.email),
+          shoppingListOverride(),
+          catalogOverride(),
+          ...purchaseOverrides(),
+        ],
+        child: const ShoppingListApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Demonstração: conta de teste, os dados voltam ao original todo dia.'), findsOneWidget);
+    expect(find.text('Lista de compras'), findsOneWidget);
   });
 }

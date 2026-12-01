@@ -2,7 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shopping_list/data/repositories/auth/auth_repository.dart';
 import 'package:shopping_list/data/repositories/auth/auth_repository_local.dart';
+import 'package:shopping_list/data/repositories/device_user/device_user_repository.dart';
+import 'package:shopping_list/data/repositories/device_user/device_user_repository_local.dart';
 import 'package:shopping_list/data/services/api_exception.dart';
+import 'package:shopping_list/domain/models/demo_account.dart';
+import 'package:shopping_list/domain/models/device_user.dart';
 import 'package:shopping_list/ui/auth/view_model/login_view_model.dart';
 
 class _SpyAuthRepository extends AuthRepositoryLocal {
@@ -90,8 +94,7 @@ void main() {
   });
 
   test('reports the server as unavailable on 503 and 500', () async {
-    const sentence =
-        'O servidor está indisponível. Tente de novo em instantes.';
+    const sentence = 'O servidor está indisponível. Tente de novo em instantes.';
     spy.failNextCall = ApiException(503, '');
     expect(await vm().signIn(email: 'a@b.com', password: 'x'), sentence);
 
@@ -119,9 +122,7 @@ void main() {
         ],
       );
 
-      final message = await failing
-          .read(loginViewModelProvider.notifier)
-          .signIn(email: 'a@b.com', password: 'x');
+      final message = await failing.read(loginViewModelProvider.notifier).signIn(email: 'a@b.com', password: 'x');
 
       expect(message, 'Sem conexão. Tente de novo.');
     },
@@ -151,5 +152,73 @@ void main() {
 
     await pending;
     expect(slowContainer.read(loginViewModelProvider), isFalse);
+  });
+
+  group('signInAsDemo', () {
+    late DeviceUserRepositoryLocal devices;
+
+    ProviderContainer demoContainer(_SpyAuthRepository auth, {DeviceUser? label}) {
+      devices = DeviceUserRepositoryLocal(initial: label, latency: Duration.zero);
+      return ProviderContainer.test(
+        overrides: [
+          authRepositoryProvider.overrideWith((ref) => auth),
+          deviceUserRepositoryProvider.overrideWith((ref) => devices),
+        ],
+      );
+    }
+
+    test('signs in with the demo credentials', () async {
+      final demo = demoContainer(spy);
+
+      final result = await demo.read(loginViewModelProvider.notifier).signInAsDemo();
+
+      expect(result, isNull);
+      expect(spy.lastEmail, DemoAccount.email);
+      expect(spy.lastPassword, DemoAccount.password);
+      expect(spy.signedInEmail, DemoAccount.email);
+    });
+
+    test('labels a phone that was never asked, before signing in', () async {
+      final demo = demoContainer(spy);
+      // Read once so the cached null is there to be invalidated.
+      expect(demo.read(storedDeviceUserProvider), isNull);
+
+      await demo.read(loginViewModelProvider.notifier).signInAsDemo();
+
+      expect(devices.readNow(), DeviceUser(DemoAccount.deviceUserName));
+      expect(demo.read(storedDeviceUserProvider), DeviceUser(DemoAccount.deviceUserName));
+    });
+
+    test('keeps the label already saved on the phone', () async {
+      final demo = demoContainer(spy, label: DeviceUser('Leandro'));
+
+      await demo.read(loginViewModelProvider.notifier).signInAsDemo();
+
+      expect(devices.readNow(), DeviceUser('Leandro'));
+    });
+
+    test('translates a failure like the normal sign in', () async {
+      spy.failNextCall = NetworkException(Exception('offline'));
+      final demo = demoContainer(spy);
+
+      expect(await demo.read(loginViewModelProvider.notifier).signInAsDemo(), 'Sem conexão. Tente de novo.');
+      expect(demo.read(loginViewModelProvider), isFalse);
+    });
+
+    test('ignores a second tap, on either button', () async {
+      final slow = _SpyAuthRepository(latency: const Duration(milliseconds: 10));
+      final demo = demoContainer(slow);
+      final model = demo.read(loginViewModelProvider.notifier);
+
+      final first = model.signInAsDemo();
+      expect(demo.read(loginViewModelProvider), isTrue);
+      final second = model.signInAsDemo();
+      final third = model.signIn(email: 'a@b.com', password: 'x');
+
+      expect(await second, isNull);
+      expect(await third, isNull);
+      expect(await first, isNull);
+      expect(slow.signInCalls, 1);
+    });
   });
 }
