@@ -4,6 +4,7 @@
 #
 #   tool/local_dev/run.sh              # Chrome, the usual case
 #   tool/local_dev/run.sh -d macos     # any flutter run arguments pass through
+#   CONFIG_FILE=config/prod.json tool/local_dev/run.sh   # against production
 #
 # If PocketBase is not up yet it is started here (make pb-serve) and stopped on
 # exit. One you started yourself is left alone -- this script only cleans up
@@ -13,10 +14,10 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$here/../.."
 
-config_file="config/dev.json"
+config_file="${CONFIG_FILE:-config/dev.json}"
 
 if [[ ! -f "$config_file" ]]; then
-  echo "missing config/dev.json -- run: cp config/dev.json.example config/dev.json" >&2
+  echo "missing $config_file -- run: cp $config_file.example $config_file" >&2
   exit 1
 fi
 
@@ -25,7 +26,13 @@ health_url="$pb_url/api/health"
 
 pb_up() { curl -fsS -o /dev/null "$health_url" 2>/dev/null; }
 
-if pb_up; then
+# Only a local PocketBase is started here; a remote one (production) is used as is.
+is_local=false
+[[ "$pb_url" =~ ^https?://(127\.0\.0\.1|localhost)(:|/|$) ]] && is_local=true
+
+if [[ "$is_local" == false ]]; then
+  echo "remote PocketBase -- not starting a local one"
+elif pb_up; then
   echo "PocketBase already up -- leaving it running"
 else
   echo "starting PocketBase"
