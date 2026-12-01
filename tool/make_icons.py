@@ -5,7 +5,8 @@
 """Generates the PWA icons of the shopping list app: `uv run tool/make_icons.py`.
 
 The art is a checklist sheet on the theme's primary color: the same
-#3B6939 the manifest and the Material theme use. Drawn at 1024 and
+#1B5E3B the manifest and the Material theme use (the light primary of
+`TektonPalette.financialSober`, in `tekton_core`). Drawn at 1024 and
 downscaled, so every size keeps clean edges.
 """
 
@@ -13,8 +14,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-GREEN = (59, 105, 57, 255)  # #3B6939, AppTheme.light.colorScheme.primary.
-# Changing the theme seed means rerunning this — web_assets_test only checks
+GREEN = (27, 94, 59, 255)  # #1B5E3B, AppTheme.light.colorScheme.primary.
+# Changing the tekton_core palette means rerunning this — web_assets_test only checks
 # the manifest color, not the pixels.
 WHITE = (255, 255, 255, 255)
 SIZE = 1024
