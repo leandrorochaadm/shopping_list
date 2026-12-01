@@ -54,7 +54,9 @@ SEED_SUPERUSER_EMAIL = "seed@local.test"
 
 BATCH_SIZE = 50
 BUYERS = ["Leandro", "Esposa"]
-STORES = ["Supermercado Central", "Feira do Bairro"]
+STORES = ["Supermercado Central", "Feira do Bairro", "Atacadão Bom Preço"]
+# A store missing from `Registration.prices` charges this share of the first one.
+DERIVED_PRICE_PERCENT = 92
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 RECORD_ID_PATTERN = re.compile(r"^[a-z0-9]{15}$")
 BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -145,6 +147,19 @@ class Registration:
     # Cents added to every price from `first_day(anchor, 1)` on: gives the
     # price-increase alert something to find.
     bump: int = 0
+    # Bought in one purchase out of `every`.
+    every: int = 1
+
+    def price_at(self, store: str, index: int) -> int:
+        if store in self.prices:
+            return self.prices[store][index]
+        base = self.prices[STORES[0]][index] * DERIVED_PRICE_PERCENT // 100
+        # Ends in 9 cents, like a shelf price.
+        return base // 10 * 10 + 9
+
+    def bought_on(self, order: int) -> bool:
+        phase = sum(map(ord, self.key)) % self.every
+        return (order + phase) % self.every == 0
 
 
 @dataclass
@@ -223,6 +238,275 @@ REGISTRATIONS = [
         description="prata",
         packagings=[None],
         prices={"Supermercado Central": [749], "Feira do Bairro": [599]},
+    ),
+    Registration(
+        key="arroz",
+        type_name="Arroz",
+        brand='Camil',
+        description="tipo 1",
+        packagings=[Packaging(1, 5000, "gram"), Packaging(1, 1000, "gram")],
+        prices={"Supermercado Central": [2890, 699], "Feira do Bairro": [3090, 749]},
+        every=3,
+    ),
+    Registration(
+        key="feijao",
+        type_name="Feijão",
+        brand='Kicaldo',
+        description="carioca",
+        packagings=[Packaging(1, 1000, "gram")],
+        prices={"Supermercado Central": [849], "Feira do Bairro": [899]},
+        every=2,
+    ),
+    Registration(
+        key="macarrao",
+        type_name="Macarrão",
+        brand='Renata',
+        description="espaguete",
+        packagings=[Packaging(1, 500, "gram")],
+        prices={"Supermercado Central": [549], "Feira do Bairro": [589]},
+        every=2,
+    ),
+    Registration(
+        key="cafe",
+        type_name="Café",
+        brand='Pilão',
+        description="tradicional",
+        packagings=[Packaging(1, 500, "gram")],
+        prices={"Supermercado Central": [2190], "Feira do Bairro": [2390]},
+        every=2,
+        bump=250,
+    ),
+    Registration(
+        key="acucar",
+        type_name="Açúcar",
+        brand='União',
+        description="refinado",
+        packagings=[Packaging(1, 1000, "gram")],
+        prices={"Supermercado Central": [499], "Feira do Bairro": [529]},
+        every=4,
+    ),
+    Registration(
+        key="oleo",
+        type_name="Óleo",
+        brand='Liza',
+        description="soja",
+        packagings=[Packaging(1, 900, "milliliter")],
+        prices={"Supermercado Central": [799], "Feira do Bairro": [849]},
+        every=3,
+    ),
+    Registration(
+        key="azeite",
+        type_name="Azeite",
+        brand='Gallo',
+        description="extravirgem",
+        packagings=[Packaging(1, 500, "milliliter")],
+        prices={"Supermercado Central": [3990], "Feira do Bairro": [4290]},
+        every=6,
+    ),
+    Registration(
+        key="ovo",
+        type_name="Ovo",
+        brand='Mantiqueira',
+        description="branco",
+        packagings=[Packaging(12, 1, "unit"), Packaging(30, 1, "unit")],
+        prices={"Supermercado Central": [1290, 2890], "Feira do Bairro": [1390, 2990]},
+        every=2,
+    ),
+    Registration(
+        key="frango",
+        type_name="Peito de frango",
+        brand=None,
+        description="sem osso",
+        packagings=[None],
+        prices={"Supermercado Central": [2190], "Feira do Bairro": [1990]},
+    ),
+    Registration(
+        key="moida",
+        type_name="Carne moída",
+        brand=None,
+        description="patinho",
+        packagings=[None],
+        prices={"Supermercado Central": [3990], "Feira do Bairro": [3690]},
+        every=2,
+    ),
+    Registration(
+        key="tomate",
+        type_name="Tomate",
+        brand=None,
+        description="italiano",
+        packagings=[None],
+        prices={"Supermercado Central": [899], "Feira do Bairro": [699]},
+    ),
+    Registration(
+        key="cebola",
+        type_name="Cebola",
+        brand=None,
+        description="",
+        packagings=[None],
+        prices={"Supermercado Central": [599], "Feira do Bairro": [499]},
+        every=2,
+    ),
+    Registration(
+        key="batata",
+        type_name="Batata",
+        brand=None,
+        description="inglesa",
+        packagings=[None],
+        prices={"Supermercado Central": [699], "Feira do Bairro": [549]},
+        every=2,
+    ),
+    Registration(
+        key="maca",
+        type_name="Maçã",
+        brand=None,
+        description="gala",
+        packagings=[None],
+        prices={"Supermercado Central": [1290], "Feira do Bairro": [999]},
+        every=2,
+    ),
+    Registration(
+        key="pao",
+        type_name="Pão francês",
+        brand=None,
+        description="",
+        packagings=[None],
+        prices={"Supermercado Central": [1690], "Feira do Bairro": [1490]},
+    ),
+    Registration(
+        key="mussarela",
+        type_name="Mussarela",
+        brand='Tirolez',
+        description="fatiada",
+        packagings=[Packaging(1, 150, "gram")],
+        prices={"Supermercado Central": [1190], "Feira do Bairro": [1290]},
+        every=2,
+    ),
+    Registration(
+        key="presunto",
+        type_name="Presunto",
+        brand='Sadia',
+        description="cozido",
+        packagings=[Packaging(1, 200, "gram")],
+        prices={"Supermercado Central": [999], "Feira do Bairro": [1090]},
+        every=3,
+    ),
+    Registration(
+        key="iogurte",
+        type_name="Iogurte",
+        brand='Nestlé',
+        description="natural",
+        packagings=[Packaging(1, 170, "gram"), Packaging(6, 170, "gram")],
+        prices={"Supermercado Central": [399, 1990], "Feira do Bairro": [429, 2090]},
+        every=2,
+    ),
+    Registration(
+        key="manteiga",
+        type_name="Manteiga",
+        brand='Aviação',
+        description="com sal",
+        packagings=[Packaging(1, 200, "gram")],
+        prices={"Supermercado Central": [1590], "Feira do Bairro": [1690]},
+        every=4,
+    ),
+    Registration(
+        key="papel",
+        type_name="Papel higiênico",
+        brand='Neve',
+        description="folha dupla",
+        packagings=[Packaging(12, 3000, "centimeter")],
+        prices={"Supermercado Central": [2490], "Feira do Bairro": [2690]},
+        every=4,
+    ),
+    Registration(
+        key="creme_dental",
+        type_name="Creme dental",
+        brand='Colgate',
+        description="",
+        packagings=[Packaging(1, 90, "gram"), Packaging(3, 90, "gram")],
+        prices={"Supermercado Central": [549, 1390], "Feira do Bairro": [599, 1490]},
+        every=4,
+    ),
+    Registration(
+        key="shampoo",
+        type_name="Shampoo",
+        brand='Seda',
+        description="",
+        packagings=[Packaging(1, 325, "milliliter")],
+        prices={"Supermercado Central": [1590], "Feira do Bairro": [1690]},
+        every=6,
+    ),
+    Registration(
+        key="detergente",
+        type_name="Detergente",
+        brand='Ypê',
+        description="neutro",
+        packagings=[Packaging(1, 500, "milliliter")],
+        prices={"Supermercado Central": [279], "Feira do Bairro": [299]},
+        every=2,
+    ),
+    Registration(
+        key="amaciante",
+        type_name="Amaciante",
+        brand='Comfort',
+        description="",
+        packagings=[Packaging(1, 2000, "milliliter")],
+        prices={"Supermercado Central": [2290], "Feira do Bairro": [2490]},
+        every=6,
+    ),
+    Registration(
+        key="sanitaria",
+        type_name="Água sanitária",
+        brand='Qboa',
+        description="",
+        packagings=[Packaging(1, 2000, "milliliter")],
+        prices={"Supermercado Central": [899], "Feira do Bairro": [949]},
+        every=6,
+    ),
+    Registration(
+        key="recheado",
+        type_name="Biscoito recheado",
+        brand='Oreo',
+        description="",
+        packagings=[Packaging(1, 90, "gram")],
+        prices={"Supermercado Central": [399], "Feira do Bairro": [449]},
+        every=2,
+    ),
+    Registration(
+        key="chocolate",
+        type_name="Chocolate",
+        brand='Lacta',
+        description="ao leite",
+        packagings=[Packaging(1, 90, "gram")],
+        prices={"Supermercado Central": [699], "Feira do Bairro": [749]},
+        every=3,
+    ),
+    Registration(
+        key="suco",
+        type_name="Suco",
+        brand='Del Valle',
+        description="uva",
+        packagings=[Packaging(1, 1000, "milliliter")],
+        prices={"Supermercado Central": [899], "Feira do Bairro": [949]},
+        every=3,
+    ),
+    Registration(
+        key="agua",
+        type_name="Água mineral",
+        brand='Crystal',
+        description="sem gás",
+        packagings=[Packaging(6, 1500, "milliliter")],
+        prices={"Supermercado Central": [1490], "Feira do Bairro": [1590]},
+        every=2,
+    ),
+    Registration(
+        key="racao",
+        type_name="Ração",
+        brand='Pedigree',
+        description="adulto",
+        packagings=[Packaging(1, 3000, "gram")],
+        prices={"Supermercado Central": [5990], "Feira do Bairro": [6290]},
+        every=6,
+        bump=500,
     ),
 ]
 
@@ -305,12 +589,15 @@ def first_day(anchor: date, months_back: int) -> date:
     return date(year, month, 1)
 
 
+SEED_MONTHS = 6
+
+
 def purchase_days(anchor: date) -> list[date]:
-    """Two shopping days per month, over four months ending in the anchor's."""
+    """One shopping day a week, over six months ending in the anchor's."""
     days: list[date] = []
-    for months_back in range(3, -1, -1):
+    for months_back in range(SEED_MONTHS - 1, -1, -1):
         start = first_day(anchor, months_back)
-        for offset in (4, 18):
+        for offset in (0, 7, 14, 21):
             day = start + timedelta(days=offset)
             # Never write a purchase in the future.
             if day <= anchor:
@@ -354,8 +641,17 @@ def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
     for store in STORES:
         add("store", rid("store", store), {"name": store, "active": True})
 
+    base_units = {t.name: t.base_unit for ts in catalog.values() for t in ts}
     leaf_ids: dict[str, list[str]] = {}
     for registration in REGISTRATIONS:
+        unit = base_units.get(registration.type_name)
+        if unit is None:
+            raise ValueError(f"Tipo fora do catálogo: {registration.type_name}")
+        for packaging in registration.packagings:
+            if packaging is not None and packaging.piece_size_unit != unit:
+                raise ValueError(f"Unidade errada em {registration.key}: {unit}")
+            if packaging is None and unit == "unit":
+                raise ValueError(f"Granel de um tipo contado em {registration.key}")
         registration_id = rid("registration", registration.key)
         add(
             "product_registration",
@@ -440,6 +736,7 @@ def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
     # The last purchase, remembered so the H9 trail points at REAL items.
     last_items: dict[str, tuple[str, int]] = {}
     last_day: date | None = None
+    month_spending: dict[date, int] = {}
     for order, day in enumerate(days):
         store = STORES[order % len(STORES)]
         buyer = BUYERS[order % len(BUYERS)]
@@ -455,10 +752,12 @@ def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
             },
         )
         for registration in REGISTRATIONS:
+            if not registration.bought_on(order):
+                continue
             for index, packaging in enumerate(registration.packagings):
                 if (order + index) % max(len(registration.packagings), 1) != 0:
                     continue
-                price = registration.prices[store][index]
+                price = registration.price_at(store, index)
                 if registration.bump and day >= bump_from:
                     price += registration.bump
                 if packaging is None:
@@ -470,6 +769,9 @@ def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
                     quantity = 1 + (order % 2)
                     in_base_unit = quantity * packaging.total_content
                     paid = price * quantity
+                month_spending[first_day(day, 0)] = (
+                    month_spending.get(first_day(day, 0), 0) + paid
+                )
                 item_id = rid("item", purchase_id, registration.key, index)
                 add(
                     "purchase_item",
@@ -493,6 +795,12 @@ def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
             ("Refrigerante", 3000, "refri"),
             ("Banana", 1500, None),
             ("Sabão em pó", None, None),
+            ("Café", 1000, "cafe"),
+            ("Arroz", 5000, None),
+            ("Ovo", 30, "ovo"),
+            ("Detergente", None, None),
+            ("Tomate", 1000, None),
+            ("Papel higiênico", None, "papel"),
         ]
     ):
         body = {
@@ -620,22 +928,26 @@ def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
         {"name": "Mercearia do Zé", "active": False},
     )
 
-    # ── H13: a cap in force and the 80% of this month already given ──────
-    cap_from = first_day(anchor, 3)
-    current_month = first_day(anchor, 0)
-    add(
-        "spending_cap",
-        rid("cap", cap_from.isoformat()),
-        {"amount": 150000, "effective_from": stored_day(cap_from)},
-    )
-    add(
-        "spending_cap_alert",
-        rid("cap-alert", current_month.isoformat()),
-        {
-            "month": stored_day(current_month),
-            "warned_80_at": stored_instant(current_month, 0),
-        },
-    )
+    # ── H13: two caps, and the warnings each month really earned ─────────
+    caps = [
+        (first_day(anchor, SEED_MONTHS - 1), 140000),
+        (first_day(anchor, 2), 160000),
+    ]
+    for cap_from, amount in caps:
+        add(
+            "spending_cap",
+            rid("cap", cap_from.isoformat()),
+            {"amount": amount, "effective_from": stored_day(cap_from)},
+        )
+    for month, spent in sorted(month_spending.items()):
+        cap = [amount for start, amount in caps if start <= month][-1]
+        alert: dict[str, object] = {"month": stored_day(month)}
+        if spent * 100 >= cap * 80:
+            alert["warned_80_at"] = stored_instant(month, 18)
+        if spent >= cap:
+            alert["warned_100_at"] = stored_instant(month, 19)
+        if len(alert) > 1:
+            add("spending_cap_alert", rid("cap-alert", month.isoformat()), alert)
 
     position = {name: i for i, name in enumerate(COLLECTION_ORDER)}
     return sorted(records, key=lambda r: position[r.collection])
