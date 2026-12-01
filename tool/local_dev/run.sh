@@ -6,6 +6,9 @@
 #   tool/local_dev/run.sh -d macos     # any flutter run arguments pass through
 #   CONFIG_FILE=config/prod.json tool/local_dev/run.sh   # against production
 #
+# Against a remote PocketBase on Chrome, the browser starts with CORS disabled
+# (see below); production keeps allowing only the PWA origin.
+#
 # If PocketBase is not up yet it is started here (make pb-serve) and stopped on
 # exit. One you started yourself is left alone -- this script only cleans up
 # what it created.
@@ -57,6 +60,13 @@ if [[ $# -gt 0 ]]; then
   flutter_args=("$@")
 else
   flutter_args=(-d chrome)
+fi
+
+# A remote PocketBase only accepts its own PWA origin (--origins), so the app on
+# localhost (random port) is blocked by CORS. Instead of opening production to
+# localhost, the throwaway Chrome that flutter run launches skips the CORS check.
+if [[ "$is_local" == false && " ${flutter_args[*]} " == *" chrome "* ]]; then
+  flutter_args+=(--web-browser-flag=--disable-web-security)
 fi
 
 # A shell alias (`flutter='fvm flutter'`) does not reach a script, so fall back
