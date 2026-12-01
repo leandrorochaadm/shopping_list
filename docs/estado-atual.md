@@ -499,9 +499,10 @@ Em debug sem os defines o app roda nos fakes com a faixa **DADOS FAKE** na tela:
 que for digitado chega ao banco, e não há outro lugar onde isso apareça.
 
 O `web/` deixou de ser o do `flutter create`: nome, descrição e `lang` em pt-BR, cores
-vindas do `ColorScheme` (`test/web_assets_test.dart` falha se elas divergirem do tema),
-ícones gerados por `uv run tool/make_icons.py` — troca de seed do tema pede rodar de
-novo —, e as metas `apple-mobile-web-app-capable` e `robots: noindex` mais o
+do tema do `tekton_core` (`theme_color` e meta `theme-color` em `#1B5E3B`, o verde-pinho que
+substituiu o `#3B6939` da semente antiga; `test/web_assets_test.dart` falha se divergirem do tema),
+ícones gerados por `uv run tool/make_icons.py` (cor em `GREEN`), que **é preciso rodar de novo se a
+paleta `tekton_core/lib/src/theme/tekton_palette.dart` mudar**, e as metas `apple-mobile-web-app-capable` e `robots: noindex` mais o
 `web/robots.txt`, porque a URL não divulgada é a única barreira do sistema.
 
 O `.github/workflows/deploy.yml` **já rodou, e passou** — duas vezes em 31/08/2026, nos
@@ -897,3 +898,22 @@ aplicada no clone ao lado e **ainda não foi commitada nem publicada** no `main`
 48 pt a menos de texto. Localmente nada disso aparece: o `pubspec_overrides.yaml`
 git-ignored aponta para o clone. **O `pubspec.lock` modificado é dessa mesma origem e não
 deve ser commitado como está.**
+
+## Entrega 10 — tema Financeiro sóbrio, escolha de tema e efeitos
+
+- **Não é história nova**: nenhuma tela mudou de lugar nem de texto; mudaram cor, fonte, raio e efeitos.
+- Tema no `tekton_core` 0.5.0 (paleta, Manrope, números tabulares, raio 12, kit de tokens e `AppMotion`); o app
+  só repassa (`lib/ui/core/themes/app_theme.dart`). Decisão **O-a**.
+- Claro e escuro: `ShoppingListApp` usa `themeModeOf(ThemePreference)`; `MisconfiguredApp` segue o iPhone.
+- "Aparência" em Configurações (entre "Quem está usando este aparelho" e "Sair"), guardada na caixa Hive
+  `theme_preference`. Decisão **O-c**.
+- Efeitos: cascata na primeira carga da Tela 1, Despensa e Relatório; total animado na Tela 3 e no Relatório;
+  item marcado riscado/esmaecido com animação. `flutter_animate` (**O-b**).
+- Valores soltos trocados: `Colors.green` do caixa por `context.status.success`; raios por `AppRadius.all`;
+  exceções marcadas com `// ui-lint: ignore` (vídeo da câmera, detalhes do `#3a`).
+- Prévia (`lib/main_preview.dart`, `lib/preview/`) e testes-guarda de fonte grande das 3 telas da barra
+  (`test/preview/*_ui_guard_test.dart`).
+- **Falta fazer (manual):** `background_color` do `web/manifest.json` para `#F3F6F4` e a asserção de
+  `test/web_assets_test.dart` comparando com `AppTheme.light.scaffoldBackgroundColor`; push do `tekton_core` na
+  `main` → `flutter pub upgrade tekton_core` → commit do `pubspec.lock` (antes disso, não fazer push do app: o CI
+  quebra no `pub get`); conferir claro e escuro no PWA instalado no iPhone.

@@ -189,6 +189,7 @@ traduzir qualquer termo novo, e acrescente o termo depois de escolher.**
 | regra das folhas novas | `checkNewLeaves` / `activeLooseOf` | o que um salvar pode criar: sem embalagem e sem granel → `MissingPackaging`; etiqueta sem granel → `UnexpectedScaleCode`; segundo granel **ativo** → `LooseAlreadyExists` |
 | granel já existe | `LooseAlreadyExists` | "Esse produto já tem granel." Granel desativado não conta |
 | cartão Embalagem / A granel | `PackagingDraft.loose` / `withLoose` | o cartão da Tela 4; o granel não vira `Packaging` |
+| preferência de tema do aparelho | `ThemePreference` | `system` (Automático, segue o iPhone), `light`, `dark`. **`system` é o padrão e o fallback** de `fromApi`. Guardada no Hive, não no banco (O-c) |
 
 **`ProductRegistration` e `Packaging` foram escolhidos aqui, não pelo cliente** — os dois
 termos são ambíguos em inglês. Confirme na H2, antes de a entidade existir; depois disso

@@ -103,7 +103,7 @@ decisão de negócio. Sete achados:
 | 3.7 | Modelagem: freezed + json_serializable? Codegen permitido? | **Sem codegen.** Modelos com `fromJson`/`toJson`/`copyWith` escritos à mão, classes seladas do Dart 3 para os estados. Consequência aceita: mais boilerplate por modelo. |
 | 3.8 ⛔ | Versão mínima do Flutter e do Dart | **Flutter 3.44.0 stable · Dart 3.12.0** (o que está instalado). `pubspec.yaml` já fixa `sdk: ^3.12.0`. |
 | 3.9 | Flavors: dev / homolog / prod? | Sem flavors nativos — não existem em build web. A separação é por `--dart-define` (§1.6) e por dois deploys distintos no Cloudflare Pages (preview e produção). |
-| 3.10 | Design system próprio ou Material padrão? Tema claro e escuro? | **Material 3 padrão, tema claro apenas.** Sem design system próprio. Os wireframes são preto e branco de propósito, mas isso vale para o rascunho de validação, não para o app final. |
+| 3.10 | Design system próprio ou Material padrão? Tema claro e escuro? | **Tema próprio Financeiro sóbrio, claro e escuro, no `tekton_core` (01/12/2026).** Material 3 por baixo; o modo segue o iPhone e pode ser fixado em Configurações → "Aparência". Ver **O-a** e **O-c** em `docs/decisoes-divergencias.md`. |
 | 3.11 | Padrão de tratamento de erro (Result/Either ou exceção)? | **`Result` selado escrito à mão** (`sealed class Result<T>` com `Ok`/`Err`), sem pacote externo. Exceção só atravessa a fronteira da camada `data`, onde vira `Failure`. |
 | 3.12 | Log e observabilidade em runtime | `debugPrint` em desenvolvimento. Sem observabilidade em produção na 1ª versão (§5.6). |
 | 3.13 | Lint: qual pacote e regras? | `flutter_lints: ^6.0.0`, já no `pubspec.yaml`, com o `analysis_options.yaml` padrão. |
