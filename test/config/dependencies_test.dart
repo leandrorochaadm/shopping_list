@@ -32,6 +32,9 @@ import 'package:shopping_list/data/repositories/spending_cap/spending_cap_reposi
 import 'package:shopping_list/data/repositories/store/store_repository.dart';
 import 'package:shopping_list/data/repositories/store/store_repository_local.dart';
 import 'package:shopping_list/data/repositories/store/store_repository_remote.dart';
+import 'package:shopping_list/data/repositories/theme_preference/theme_preference_repository.dart';
+import 'package:shopping_list/data/repositories/theme_preference/theme_preference_repository_hive.dart';
+import 'package:shopping_list/data/repositories/theme_preference/theme_preference_repository_local.dart';
 
 import '../helpers/pocketbase_test_client.dart';
 
@@ -269,6 +272,58 @@ void main() {
           'toString',
           contains('authBoxProvider'),
         ),
+      ),
+    );
+  });
+
+  test('runs the theme preference on its fake when there is no backend', () {
+    final container = ProviderContainer.test(overrides: overridesLocal);
+
+    expect(
+      container.read(themePreferenceRepositoryProvider),
+      isA<ThemePreferenceRepositoryLocal>(),
+    );
+  });
+
+  test('runs the theme preference on Hive even against the real project', () async {
+    final directory = Directory.systemTemp.createTempSync('dependencies_theme_test');
+    Hive.init(directory.path);
+    final box = await Hive.openBox<String>(ThemePreferenceRepositoryHive.boxName);
+    addTearDown(() async {
+      await Hive.deleteBoxFromDisk(ThemePreferenceRepositoryHive.boxName);
+      await Hive.close();
+      directory.deleteSync(recursive: true);
+    });
+
+    final container = ProviderContainer.test(
+      overrides: [
+        pocketBaseProvider.overrideWithValue(
+          testPocketBase(MockClient((request) async => fail('no request expected'))),
+        ),
+        themePreferenceBoxProvider.overrideWithValue(box),
+        ...overridesRemote,
+      ],
+    );
+
+    expect(
+      container.read(themePreferenceRepositoryProvider),
+      isA<ThemePreferenceRepositoryHive>(),
+    );
+  });
+
+  test('says which theme preference override is missing', () {
+    final container = ProviderContainer.test();
+
+    expect(
+      () => container.read(themePreferenceRepositoryProvider),
+      throwsA(
+        isA<Object>().having((e) => e.toString(), 'toString', contains('themePreferenceRepositoryProvider')),
+      ),
+    );
+    expect(
+      () => container.read(themePreferenceBoxProvider),
+      throwsA(
+        isA<Object>().having((e) => e.toString(), 'toString', contains('themePreferenceBoxProvider')),
       ),
     );
   });

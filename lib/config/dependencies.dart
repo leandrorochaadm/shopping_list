@@ -33,6 +33,9 @@ import '../data/repositories/spending_cap/spending_cap_repository_remote.dart';
 import '../data/repositories/store/store_repository.dart';
 import '../data/repositories/store/store_repository_local.dart';
 import '../data/repositories/store/store_repository_remote.dart';
+import '../data/repositories/theme_preference/theme_preference_repository.dart';
+import '../data/repositories/theme_preference/theme_preference_repository_hive.dart';
+import '../data/repositories/theme_preference/theme_preference_repository_local.dart';
 
 /// The PocketBase client, built by `main` before runApp and handed over with
 /// the session already restored.
@@ -73,7 +76,7 @@ final purchaseDraftBoxProvider = Provider<Box<String>>(
   ),
 );
 
-/// The third and last box `main` opens before runApp (`tecnico §4.2` now also
+/// The third box `main` opens before runApp (`tecnico §4.2` now also
 /// holds the session).
 ///
 /// It is separate from the other two because the session lives and dies with
@@ -82,6 +85,17 @@ final authBoxProvider = Provider<Box<String>>(
   (ref) => throw UnimplementedError(
     'authBoxProvider was not overridden. main opens the box before runApp and '
     'overrides it there.',
+  ),
+);
+
+/// The fourth box `main` opens before runApp: the theme the device chose.
+///
+/// Separate because the theme choice neither lives nor dies with the label,
+/// the draft or the session.
+final themePreferenceBoxProvider = Provider<Box<String>>(
+  (ref) => throw UnimplementedError(
+    'themePreferenceBoxProvider was not overridden. main opens the box before '
+    'runApp and overrides it there.',
   ),
 );
 
@@ -126,10 +140,13 @@ final List<Override> overridesLocal = [
   purchaseDraftRepositoryProvider.overrideWith(
     (ref) => PurchaseDraftRepositoryLocal(),
   ),
+  themePreferenceRepositoryProvider.overrideWith(
+    (ref) => ThemePreferenceRepositoryLocal(),
+  ),
 ];
 
 /// Production and `dev` against the PocketBase server; requires `main` to
-/// override `pocketBaseProvider` (session already restored) and the three
+/// override `pocketBaseProvider` (session already restored) and the four
 /// boxes.
 ///
 /// The device user label is the exception that proves the rule: it is local by
@@ -168,5 +185,10 @@ final List<Override> overridesRemote = [
   // the network does not.
   purchaseDraftRepositoryProvider.overrideWith(
     (ref) => PurchaseDraftRepositoryHive(ref.watch(purchaseDraftBoxProvider)),
+  ),
+  // The third local exception: the theme is a preference of the device, like
+  // the label, and never goes to the database.
+  themePreferenceRepositoryProvider.overrideWith(
+    (ref) => ThemePreferenceRepositoryHive(ref.watch(themePreferenceBoxProvider)),
   ),
 ];

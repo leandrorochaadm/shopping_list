@@ -13,6 +13,7 @@ import 'config/startup.dart';
 import 'data/repositories/auth/auth_repository_remote.dart';
 import 'data/repositories/device_user/device_user_repository_hive.dart';
 import 'data/repositories/purchase_draft/purchase_draft_repository_hive.dart';
+import 'data/repositories/theme_preference/theme_preference_repository_hive.dart';
 import 'data/services/auth_store_hive.dart';
 import 'routing/router.dart';
 import 'ui/auth/widgets/demo_banner.dart';
@@ -39,9 +40,10 @@ Future<void> main() async {
   final Box<String> deviceUserBox;
   final Box<String> purchaseDraftBox;
   final Box<String> authBox;
+  final Box<String> themePreferenceBox;
   try {
-    // Hive holds three things (`tecnico §4.2`): the purchase draft, the
-    // device user label and the session. On web it writes to IndexedDB — which Safari
+    // Hive holds four things (`tecnico §4.2`): the purchase draft, the
+    // device user label, the session and the theme choice. On web it writes to IndexedDB — which Safari
     // denies in a private window — and that is also why the app MUST be
     // tested installed on the home screen: an installed PWA and a Safari tab
     // have separate storage.
@@ -63,6 +65,8 @@ Future<void> main() async {
     // The third box, in the SAME try: a browser that denies IndexedDB denies
     // all three, and without the session box no login survives closing the app.
     authBox = await Hive.openBox<String>(authBoxName);
+    // The fourth box, in the SAME try, for the same reason.
+    themePreferenceBox = await Hive.openBox<String>(ThemePreferenceRepositoryHive.boxName);
   } on Object catch (e, st) {
     debugPrint('Local storage unavailable: $e\n$st');
     runApp(const MisconfiguredApp.storageUnavailable());
@@ -119,6 +123,7 @@ Future<void> main() async {
         deviceUserBoxProvider.overrideWithValue(deviceUserBox),
         purchaseDraftBoxProvider.overrideWithValue(purchaseDraftBox),
         authBoxProvider.overrideWithValue(authBox),
+        themePreferenceBoxProvider.overrideWithValue(themePreferenceBox),
         ...overrides,
       ],
       child: ShoppingListApp(usingFakes: usingFakes),
