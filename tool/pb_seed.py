@@ -7,13 +7,18 @@
     uv run tool/pb_seed.py                     # anchors on today (Brasília)
     uv run tool/pb_seed.py --anchor 2026-11-01
     uv run tool/pb_seed.py --dry-run           # builds and checks, no network
+    uv run tool/pb_seed.py --email demo@x --password ...   # another account
 
-Everything is written through the API as the user `dev@local.test`, so each
-batch goes through the same API Rules as the app. The superuser only creates
-or fixes the `dev` account. Each run wipes ONLY the records of `dev` (in
-reverse creation order) and writes them again with deterministic ids.
+Everything is written through the API as the seed account (`dev@local.test`
+unless `--email` says otherwise), so each batch goes through the same API
+Rules as the app. The superuser only creates or fixes that account. Each run
+wipes ONLY the records of that account (in reverse creation order) and writes
+them again with deterministic ids, salted with the email for any account
+other than `dev`.
 
-**Never against production**: any URL that is not local is refused.
+Only a PocketBase on 127.0.0.1 is accepted. On the VPS that includes the
+production `shop` (port 8097), which is how the demo account is seeded there:
+only the demo account's own records are touched.
 
 Money and quantity are INTEGERS in the smallest unit (cents, grams,
 millilitres). Nothing here is ever a float.
@@ -39,7 +44,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "tool" / "data" / "seed_catalog.md"
-DEFAULT_URL = "http://127.0.0.1:8095"
+DEFAULT_URL = "http://127.0.0.1:8190"
 DEFAULT_PB_BIN = ROOT / "pocketbase" / "pocketbase"
 DEFAULT_PB_DIR = ROOT / "pocketbase" / "pb_data"
 
@@ -79,6 +84,7 @@ RELATIONS: dict[str, dict[str, str]] = {
         "brand_id": "brand",
     },
     "product": {"product_registration_id": "product_registration"},
+    "product_barcode": {"product_id": "product"},
     "shopping_list_item": {
         "product_type_id": "product_type",
         "preferred_registration_id": "product_registration",
@@ -234,6 +240,13 @@ def record_id(kind: str, *parts: object) -> str:
     return "".join(reversed(digits))[:15]
 
 
+def fake_gtin14(seed: str) -> str:
+    """A valid EAN-13 under the Brazilian prefix 789, stored as GTIN-14."""
+    body = "789" + str(int(hashlib.sha256(seed.encode()).hexdigest(), 16))[:9]
+    weighted = sum(int(d) * (3 if i % 2 else 1) for i, d in enumerate(body))
+    return "0" + body + str((10 - weighted % 10) % 10)
+
+
 def stored_day(day: date) -> str:
     return f"{day.isoformat()} 00:00:00.000Z"
 
@@ -305,21 +318,29 @@ def purchase_days(anchor: date) -> list[date]:
     return days
 
 
-def build_records(anchor: date) -> list[SeedRecord]:
+def build_records(anchor: date, owner: str = DEV_EMAIL) -> list[SeedRecord]:
     catalog = read_catalog(CATALOG)
+
+    # Ids are global in PocketBase, so any account other than `dev` salts them
+    # with its email; `dev` keeps the ids it always had.
+    def rid(kind: str, *parts: object) -> str:
+        if owner == DEV_EMAIL:
+            return record_id(kind, *parts)
+        return record_id(kind, owner, *parts)
+
     records: list[SeedRecord] = []
 
-    def add(collection: str, rid: str, body: dict[str, object]) -> None:
-        records.append(SeedRecord(collection, rid, body))
+    def add(collection: str, record: str, body: dict[str, object]) -> None:
+        records.append(SeedRecord(collection, record, body))
 
     # ── Catalog ──────────────────────────────────────────────────────────
     for category, types in catalog.items():
-        category_id = record_id("category", category)
+        category_id = rid("category", category)
         add("category", category_id, {"name": category, "active": True})
         for catalog_type in types:
             add(
                 "product_type",
-                record_id("type", catalog_type.name),
+                rid("type", catalog_type.name),
                 {
                     "name": catalog_type.name,
                     "category_id": category_id,
@@ -329,19 +350,19 @@ def build_records(anchor: date) -> list[SeedRecord]:
             )
 
     for brand in sorted({r.brand for r in REGISTRATIONS if r.brand}):
-        add("brand", record_id("brand", brand), {"name": brand, "active": True})
+        add("brand", rid("brand", brand), {"name": brand, "active": True})
     for store in STORES:
-        add("store", record_id("store", store), {"name": store, "active": True})
+        add("store", rid("store", store), {"name": store, "active": True})
 
     leaf_ids: dict[str, list[str]] = {}
     for registration in REGISTRATIONS:
-        registration_id = record_id("registration", registration.key)
+        registration_id = rid("registration", registration.key)
         add(
             "product_registration",
             registration_id,
             {
-                "product_type_id": record_id("type", registration.type_name),
-                "brand_id": record_id("brand", registration.brand)
+                "product_type_id": rid("type", registration.type_name),
+                "brand_id": rid("brand", registration.brand)
                 if registration.brand
                 else "",
                 "description": registration.description,
@@ -350,7 +371,7 @@ def build_records(anchor: date) -> list[SeedRecord]:
         )
         leaf_ids[registration.key] = []
         for index, packaging in enumerate(registration.packagings):
-            leaf_id = record_id("product", registration.key, index)
+            leaf_id = rid("product", registration.key, index)
             leaf_ids[registration.key].append(leaf_id)
             body: dict[str, object] = {
                 "product_registration_id": registration_id,
@@ -364,6 +385,12 @@ def build_records(anchor: date) -> list[SeedRecord]:
                     total_content=packaging.total_content,
                 )
             add("product", leaf_id, body)
+            if packaging is not None:
+                add(
+                    "product_barcode",
+                    rid("barcode", registration.key, index),
+                    {"product_id": leaf_id, "code": fake_gtin14(leaf_id), "store_id": ""},
+                )
 
     # Generic brandless registrations of the catalog, one leaf each.
     purchased = {
@@ -376,7 +403,7 @@ def build_records(anchor: date) -> list[SeedRecord]:
             for description in catalog_type.descriptions or [""]:
                 if (catalog_type.name, normalized(description)) in purchased:
                     continue
-                registration_id = record_id(
+                registration_id = rid(
                     "registration", "catalog", catalog_type.name, description
                 )
                 by_piece = catalog_type.base_unit == "unit"
@@ -384,7 +411,7 @@ def build_records(anchor: date) -> list[SeedRecord]:
                     "product_registration",
                     registration_id,
                     {
-                        "product_type_id": record_id("type", catalog_type.name),
+                        "product_type_id": rid("type", catalog_type.name),
                         "brand_id": "",
                         "description": description,
                         "active": True,
@@ -403,7 +430,7 @@ def build_records(anchor: date) -> list[SeedRecord]:
                     )
                 add(
                     "product",
-                    record_id("product", "catalog", catalog_type.name, description),
+                    rid("product", "catalog", catalog_type.name, description),
                     leaf,
                 )
 
@@ -416,13 +443,13 @@ def build_records(anchor: date) -> list[SeedRecord]:
     for order, day in enumerate(days):
         store = STORES[order % len(STORES)]
         buyer = BUYERS[order % len(BUYERS)]
-        purchase_id = record_id("purchase", day.isoformat(), store)
+        purchase_id = rid("purchase", day.isoformat(), store)
         add(
             "purchase",
             purchase_id,
             {
                 "purchase_date": stored_day(day),
-                "store_id": record_id("store", store),
+                "store_id": rid("store", store),
                 "registered_by": buyer,
                 "created_at": stored_instant(day, 15),
             },
@@ -443,7 +470,7 @@ def build_records(anchor: date) -> list[SeedRecord]:
                     quantity = 1 + (order % 2)
                     in_base_unit = quantity * packaging.total_content
                     paid = price * quantity
-                item_id = record_id("item", purchase_id, registration.key, index)
+                item_id = rid("item", purchase_id, registration.key, index)
                 add(
                     "purchase_item",
                     item_id,
@@ -469,8 +496,8 @@ def build_records(anchor: date) -> list[SeedRecord]:
         ]
     ):
         body = {
-            "product_type_id": record_id("type", type_name),
-            "preferred_registration_id": record_id("registration", registration_key)
+            "product_type_id": rid("type", type_name),
+            "preferred_registration_id": rid("registration", registration_key)
             if registration_key
             else "",
             "entered_on": stored_day(anchor - timedelta(days=offset)),
@@ -479,17 +506,17 @@ def build_records(anchor: date) -> list[SeedRecord]:
         }
         if quantity is not None:
             body["quantity"] = quantity
-        add("shopping_list_item", record_id("list", type_name), body)
+        add("shopping_list_item", rid("list", type_name), body)
 
     # ── H9: a closed item with its trail, and a partial write-off ────────
     if last_day is not None:
         entered_before = stored_day(first_day(anchor, 3))
-        closed_id = record_id("list", "fechado")
+        closed_id = rid("list", "fechado")
         add(
             "shopping_list_item",
             closed_id,
             {
-                "product_type_id": record_id("type", "Acém"),
+                "product_type_id": rid("type", "Acém"),
                 "preferred_registration_id": "",
                 "quantity": 1000,
                 "entered_on": entered_before,
@@ -501,7 +528,7 @@ def build_records(anchor: date) -> list[SeedRecord]:
         beef_item, _ = last_items["acem"]
         add(
             "list_write_off",
-            record_id("write-off", "fechado"),
+            rid("write-off", "fechado"),
             {
                 "purchase_item_id": beef_item,
                 "shopping_list_item_id": closed_id,
@@ -509,12 +536,12 @@ def build_records(anchor: date) -> list[SeedRecord]:
                 "cleared_not_found": True,
             },
         )
-        partial_id = record_id("list", "parcial")
+        partial_id = rid("list", "parcial")
         add(
             "shopping_list_item",
             partial_id,
             {
-                "product_type_id": record_id("type", "Leite"),
+                "product_type_id": rid("type", "Leite"),
                 "preferred_registration_id": "",
                 "quantity": 6000,
                 "entered_on": entered_before,
@@ -525,7 +552,7 @@ def build_records(anchor: date) -> list[SeedRecord]:
         milk_item, milk_amount = last_items["leite"]
         add(
             "list_write_off",
-            record_id("write-off", "parcial"),
+            rid("write-off", "parcial"),
             {
                 "purchase_item_id": milk_item,
                 "shopping_list_item_id": partial_id,
@@ -535,28 +562,28 @@ def build_records(anchor: date) -> list[SeedRecord]:
         )
 
     # ── H10: one deactivated row of each of the six catalogs ─────────────
-    add("category", record_id("category", "Bazar"), {"name": "Bazar", "active": False})
+    add("category", rid("category", "Bazar"), {"name": "Bazar", "active": False})
     add(
         "product_type",
-        record_id("type", "Cerveja"),
+        rid("type", "Cerveja"),
         {
             "name": "Cerveja",
-            "category_id": record_id("category", "Bebidas"),
+            "category_id": rid("category", "Bebidas"),
             "base_unit": "milliliter",
             "active": False,
         },
     )
     add(
         "brand",
-        record_id("brand", "Marca Antiga"),
+        rid("brand", "Marca Antiga"),
         {"name": "Marca Antiga", "active": False},
     )
-    skim_id = record_id("registration", "leite-desnatado")
+    skim_id = rid("registration", "leite-desnatado")
     add(
         "product_registration",
         skim_id,
         {
-            "product_type_id": record_id("type", "Leite"),
+            "product_type_id": rid("type", "Leite"),
             "brand_id": "",
             "description": "desnatado",
             "active": False,
@@ -564,7 +591,7 @@ def build_records(anchor: date) -> list[SeedRecord]:
     )
     add(
         "product",
-        record_id("product", "leite-desnatado", 0),
+        rid("product", "leite-desnatado", 0),
         {
             "product_registration_id": skim_id,
             "piece_count": 1,
@@ -577,9 +604,9 @@ def build_records(anchor: date) -> list[SeedRecord]:
     # A leaf deactivated on its own, under an ACTIVE registration.
     add(
         "product",
-        record_id("product", "refri", 99),
+        rid("product", "refri", 99),
         {
-            "product_registration_id": record_id("registration", "refri"),
+            "product_registration_id": rid("registration", "refri"),
             "piece_count": 1,
             "piece_size": 1500,
             "piece_size_unit": "milliliter",
@@ -589,7 +616,7 @@ def build_records(anchor: date) -> list[SeedRecord]:
     )
     add(
         "store",
-        record_id("store", "Mercearia do Zé"),
+        rid("store", "Mercearia do Zé"),
         {"name": "Mercearia do Zé", "active": False},
     )
 
@@ -598,12 +625,12 @@ def build_records(anchor: date) -> list[SeedRecord]:
     current_month = first_day(anchor, 0)
     add(
         "spending_cap",
-        record_id("cap", cap_from.isoformat()),
+        rid("cap", cap_from.isoformat()),
         {"amount": 150000, "effective_from": stored_day(cap_from)},
     )
     add(
         "spending_cap_alert",
-        record_id("cap-alert", current_month.isoformat()),
+        rid("cap-alert", current_month.isoformat()),
         {
             "month": stored_day(current_month),
             "warned_80_at": stored_instant(current_month, 0),
@@ -825,11 +852,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pb-bin", type=Path, default=DEFAULT_PB_BIN)
     parser.add_argument("--pb-dir", type=Path, default=DEFAULT_PB_DIR)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--email", default=DEV_EMAIL, help="account that owns the seed")
+    parser.add_argument("--password", default=DEV_PASSWORD)
     args = parser.parse_args(argv)
 
     anchor = args.anchor or datetime.now(ZoneInfo("America/Sao_Paulo")).date()
     try:
-        records = build_records(anchor)
+        records = build_records(anchor, args.email)
         check_records(records)
     except (ValueError, OSError) as error:
         return _fail(ExitCode.BAD_DATA, str(error))
@@ -875,18 +904,16 @@ def main(argv: list[str] | None = None) -> int:
             )
         superuser_token = superuser[0]
 
-        if api.find_user(superuser_token, DEV_EMAIL) is None:
-            api.create_user(superuser_token, DEV_EMAIL, DEV_PASSWORD)
-        dev = api.auth("users", DEV_EMAIL, DEV_PASSWORD)
+        if api.find_user(superuser_token, args.email) is None:
+            api.create_user(superuser_token, args.email, args.password)
+        dev = api.auth("users", args.email, args.password)
         if dev is None:
-            user_id = api.find_user(superuser_token, DEV_EMAIL)
+            user_id = api.find_user(superuser_token, args.email)
             assert user_id is not None
-            api.set_password(superuser_token, user_id, DEV_PASSWORD)
-            dev = api.auth("users", DEV_EMAIL, DEV_PASSWORD)
+            api.set_password(superuser_token, user_id, args.password)
+            dev = api.auth("users", args.email, args.password)
         if dev is None:
-            return _fail(
-                ExitCode.DEV_LOGIN_FAILED, "A conta dev@local.test não entrou."
-            )
+            return _fail(ExitCode.DEV_LOGIN_FAILED, f"A conta {args.email} não entrou.")
         token, user_id = dev
 
         wipe(api, token)
@@ -912,7 +939,7 @@ def main(argv: list[str] | None = None) -> int:
     for collection, count in counts.items():
         print(f"{collection}: {count}")
     print(f"Âncora: {anchor.isoformat()}")
-    print(f"Entre no app com {DEV_EMAIL} / {DEV_PASSWORD}.")
+    print(f"Entre no app com {args.email} / {args.password}.")
     return int(ExitCode.OK)
 
 
