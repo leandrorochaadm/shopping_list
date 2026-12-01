@@ -72,6 +72,9 @@ dependencies:
   # between minor versions, and the camera is only checked on the device.
   # Only `lib/ui/barcode/widgets/barcode_camera_view.dart` imports it.
   mobile_scanner: 7.4.2
+  # Animations of the `tekton_core` kit (`StaggeredEntrance`). **Acréscimo à
+  # lista congelada** (decisão O-b, registered in `docs/decisoes-divergencias.md`).
+  flutter_animate: ^4.5.2
 
 dev_dependencies:
   flutter_test:

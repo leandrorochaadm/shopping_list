@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shopping_list/domain/models/demo_account.dart';
 import 'package:shopping_list/main.dart';
+import 'package:shopping_list/ui/core/themes/app_theme.dart';
 
 import 'helpers/auth.dart';
 import 'helpers/catalog.dart';
@@ -42,6 +43,52 @@ void main() {
 
     expect(find.text('Lista de compras'), findsOneWidget);
     expectPtBrDelegates(tester);
+  });
+
+  testWidgets('uses the dark theme when the platform is dark', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deviceUserOverride(),
+          authOverride(),
+          shoppingListOverride(),
+          catalogOverride(),
+          ...purchaseOverrides(),
+        ],
+        child: const ShoppingListApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final theme = Theme.of(tester.element(find.text('Lista de compras')));
+    expect(theme.brightness, Brightness.dark);
+    expect(theme.colorScheme.primary, AppTheme.dark.colorScheme.primary);
+  });
+
+  testWidgets('uses the light theme when the platform is light', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deviceUserOverride(),
+          authOverride(),
+          shoppingListOverride(),
+          catalogOverride(),
+          ...purchaseOverrides(),
+        ],
+        child: const ShoppingListApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final theme = Theme.of(tester.element(find.text('Lista de compras')));
+    expect(theme.brightness, Brightness.light);
+    expect(theme.colorScheme.primary, AppTheme.light.colorScheme.primary);
   });
 
   testWidgets('marks the screen while running on the fakes', (tester) async {

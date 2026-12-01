@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shopping_list/ui/core/widgets/misconfigured_app.dart';
 
@@ -64,5 +65,17 @@ void main() {
     await tester.pumpWidget(const MisconfiguredApp());
 
     expectPtBrDelegates(tester);
+  });
+
+  testWidgets('uses the dark theme when the platform is dark', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+    await tester.pumpWidget(const MisconfiguredApp());
+
+    expect(
+      Theme.of(tester.element(find.text('Configuração ausente'))).brightness,
+      Brightness.dark,
+    );
   });
 }

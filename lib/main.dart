@@ -153,6 +153,8 @@ class ShoppingListApp extends ConsumerWidget {
       title: 'Lista de compras',
       scaffoldMessengerKey: _messengerKey,
       theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.system,
       // Portrait phone only (tecnico 7.3, decision 2). Landscape is not
       // preventable on web and is left untested by decision, not by omission.
       routerConfig: ref.watch(appRouterProvider),

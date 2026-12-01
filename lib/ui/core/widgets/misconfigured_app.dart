@@ -64,6 +64,8 @@ class MisconfiguredApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Lista de compras',
     theme: AppTheme.light,
+    darkTheme: AppTheme.dark,
+    themeMode: ThemeMode.system,
     localizationsDelegates: appLocalizationsDelegates,
     supportedLocales: appSupportedLocales,
     locale: ptBrLocale,
