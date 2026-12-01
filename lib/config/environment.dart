@@ -12,7 +12,7 @@ abstract final class Environment {
   /// `tecnico §3` rules out. What keeps the copy honest is
   /// `test/config/environment_test.dart`, which reads the pubspec and fails
   /// when the two drift apart.
-  static const fallbackVersionName = '1.1.0';
+  static const fallbackVersionName = '1.2.0';
 
   /// Filled by the CI from the pubspec; empty on a local run, when the
   /// constant above answers instead.
