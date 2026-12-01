@@ -40,6 +40,10 @@ não mostra o problema.
    não mostra a linha…"*, e explicação abaixo do campo que ela explica é legenda órfã. A
    exceção só vale onde o campo **não chega perto da dobra do teclado** — ali a seção é a
    última de uma tela que rola, e o campo sobe sozinho ao ganhar foco.
+3. **A tela de login é centralizada na vertical** (pedido do usuário, 01/12/2026). Ela só
+   tem dois campos e dois botões, e o centro é calculado no espaço que o `Scaffold` deixa:
+   com o teclado aberto esse espaço encolhe e o formulário se recentraliza **acima** dele.
+   O teste `keeps both fields and the button above the keyboard` protege isso.
 
 ## SnackBar e contexto
 
