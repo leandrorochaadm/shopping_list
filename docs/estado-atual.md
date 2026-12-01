@@ -914,6 +914,19 @@ deve ser commitado como está.**
 - Prévia (`lib/main_preview.dart`, `lib/preview/`) e testes-guarda de fonte grande das 3 telas da barra
   (`test/preview/*_ui_guard_test.dart`).
 - **Falta fazer (manual):** `background_color` do `web/manifest.json` para `#F3F6F4` e a asserção de
-  `test/web_assets_test.dart` comparando com `AppTheme.light.scaffoldBackgroundColor`; push do `tekton_core` na
-  `main` → `flutter pub upgrade tekton_core` → commit do `pubspec.lock` (antes disso, não fazer push do app: o CI
-  quebra no `pub get`); conferir claro e escuro no PWA instalado no iPhone.
+  `test/web_assets_test.dart` comparando com `AppTheme.light.scaffoldBackgroundColor`; conferir claro e escuro
+  no PWA instalado no iPhone. O push do `tekton_core` e o `pubspec.lock` foram feitos no deploy da 1.2.0
+  (abaixo).
+
+## Deploy da 1.2.0 — 01/12/2026
+
+- **Tag `v1.2.0` em `a7dceb4`**, release verde (verify, migrations, web). Leva a Entrega 10 (tema, escolha de
+  tema, efeitos), a conta de demonstração (`?demo=1`, timer de recriação diária na VPS) e a migration
+  `pocketbase/pb_migrations/1792800500_demo_account_guard.js`. `pubspec.yaml` e `fallbackVersionName` em `1.2.0`.
+- **`tekton_core` 0.5.0** (`dcebd9d`) publicado na `main` do kit no mesmo dia; o `pubspec.lock` do app aponta
+  para ele (`chore(deps): bump tekton_core to 0.5.0`).
+- **Armadilha:** a primeira tentativa (tag em `d9a0742`) falhou no `flutter analyze` do CI — o tema, os tokens e
+  o `AppMotion` existiam só no clone local do kit, **sem commit**. O pre-push do app não pega isso: ele roda com o
+  `pubspec_overrides.yaml` apontando para o clone. Antes de taggear, conferir `git status` no `~/projects/tekton_core`.
+  A tag foi movida (`git push -f origin v1.2.0`) porque o release falho não publicou nada.
+- **Falta:** abrir o PWA nos dois iPhones para pegar a versão nova.
