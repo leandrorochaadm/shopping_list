@@ -671,10 +671,10 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: "3cf6656e1170af3076ce0e662760a95194f0d64f"
+      resolved-ref: dcebd9dfa12f9f28a331ed72cf87e96255be54a8
       url: "https://github.com/leandrorochaadm/tekton_core.git"
     source: git
-    version: "0.4.0"
+    version: "0.5.0"
   term_glyph:
     dependency: transitive
     description:
