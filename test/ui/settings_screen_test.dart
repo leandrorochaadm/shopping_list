@@ -20,6 +20,12 @@ import 'package:shopping_list/domain/models/money.dart';
 import 'package:shopping_list/domain/models/purchase_draft.dart';
 import 'package:shopping_list/domain/models/report_period.dart';
 import 'package:shopping_list/domain/models/spending_cap.dart';
+import 'package:shopping_list/data/repositories/theme_preference/theme_preference_repository.dart';
+import 'package:shopping_list/data/repositories/theme_preference/theme_preference_repository_local.dart';
+import 'package:shopping_list/domain/models/theme_preference.dart';
+import 'package:shopping_list/ui/core/theme_mode_of.dart';
+import 'package:shopping_list/ui/core/themes/app_theme.dart';
+import 'package:shopping_list/ui/settings/view_model/theme_preference_view_model.dart';
 import 'package:shopping_list/ui/settings/widgets/settings_screen.dart';
 
 import '../helpers/device_user.dart';
@@ -28,8 +34,7 @@ import '../helpers/locale.dart';
 /// The `_local` fake with a switch that makes the next call fail — no
 /// mocktail, and no second implementation of the repository to keep in sync.
 class _SpyRepository extends SpendingCapRepositoryLocal {
-  _SpyRepository({super.cap, super.spending, super.today})
-    : super(latency: Duration.zero);
+  _SpyRepository({super.cap, super.spending, super.today}) : super(latency: Duration.zero);
 
   Object? failNextRead;
   Object? failNextWrite;
@@ -57,8 +62,7 @@ class _SpyRepository extends SpendingCapRepositoryLocal {
 }
 
 class _SpySessionRepository extends AuthRepositoryLocal {
-  _SpySessionRepository({super.latency = Duration.zero})
-    : super(signedIn: true);
+  _SpySessionRepository({super.latency = Duration.zero}) : super(signedIn: true);
 
   Object? failNextCall;
   int signOutCalls = 0;
@@ -73,13 +77,26 @@ class _SpySessionRepository extends AuthRepositoryLocal {
   }
 }
 
+class _SpyThemeRepository extends ThemePreferenceRepositoryLocal {
+  _SpyThemeRepository({super.initial});
+
+  Object? failNextCall;
+
+  @override
+  Future<void> save(ThemePreference preference) async {
+    final failure = failNextCall;
+    failNextCall = null;
+    if (failure != null) throw failure;
+    return super.save(preference);
+  }
+}
+
 /// A fake that never answers, so the loading state can be SEEN.
 class _NeverAnswers extends SpendingCapRepositoryLocal {
   _NeverAnswers() : super(latency: Duration.zero);
 
   @override
-  Future<IList<MonthCapStatus>> fetchStatuses(IList<ReportPeriod> months) =>
-      Completer<IList<MonthCapStatus>>().future;
+  Future<IList<MonthCapStatus>> fetchStatuses(IList<ReportPeriod> months) => Completer<IList<MonthCapStatus>>().future;
 }
 
 /// The screen asks `context.canPop()` for its own way out (R11), so it needs
@@ -190,8 +207,7 @@ void main() {
   testWidgets('a network failure says so and offers the retry', (tester) async {
     await pumpSettings(
       tester,
-      caps: _SpyRepository(today: today)
-        ..failNextRead = NetworkException('offline'),
+      caps: _SpyRepository(today: today)..failNextRead = NetworkException('offline'),
     );
 
     expect(
@@ -206,8 +222,7 @@ void main() {
   ) async {
     await pumpSettings(
       tester,
-      caps: _SpyRepository(today: today)
-        ..failNextRead = ApiException(500, 'boom'),
+      caps: _SpyRepository(today: today)..failNextRead = ApiException(500, 'boom'),
     );
 
     expect(
@@ -343,8 +358,7 @@ void main() {
     // is where people pull the most.
     await pumpSettings(
       tester,
-      caps: _SpyRepository(today: today)
-        ..failNextRead = NetworkException('offline'),
+      caps: _SpyRepository(today: today)..failNextRead = NetworkException('offline'),
     );
 
     expect(find.byType(RefreshIndicator), findsOneWidget);
@@ -472,8 +486,7 @@ void main() {
     testWidgets('shows the failure in a SnackBar and stays on settings', (
       tester,
     ) async {
-      final auth = _SpySessionRepository()
-        ..failNextCall = Exception('disk-full');
+      final auth = _SpySessionRepository()..failNextCall = Exception('disk-full');
       await pumpSignedIn(tester, auth: auth);
 
       await openDialog(tester);
@@ -539,6 +552,90 @@ void main() {
       expect(drafts.readNow(), draft);
       expect(drafts.writes, 0);
       expect(users.readNow()?.name, 'Leandro');
+    });
+  });
+  group('appearance', () {
+    Future<_SpyThemeRepository> pumpThemed(
+      WidgetTester tester, {
+      ThemePreference initial = ThemePreference.light,
+    }) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      // Tall enough for the whole list: it builds its children lazily.
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final themes = _SpyThemeRepository(initial: initial);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            deviceUserOverride(),
+            spendingCapRepositoryProvider.overrideWith(
+              (ref) => _SpyRepository(spending: {thisMonth: const Money(130000)}, today: today),
+            ),
+            themePreferenceRepositoryProvider.overrideWith((ref) => themes),
+          ],
+          child: Consumer(
+            builder: (context, ref, _) => MaterialApp.router(
+              theme: AppTheme.light,
+              darkTheme: AppTheme.dark,
+              themeMode: themeModeOf(ref.watch(themePreferenceViewModelProvider)),
+              routerConfig: _router(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return themes;
+    }
+
+    Brightness brightness(WidgetTester tester) => Theme.of(tester.element(find.byType(SettingsScreen))).brightness;
+
+    testWidgets('tapping Escuro switches the app to the dark theme', (tester) async {
+      await pumpThemed(tester);
+      expect(brightness(tester), Brightness.light);
+
+      await tester.tap(find.text('Escuro'));
+      await tester.pumpAndSettle();
+
+      expect(brightness(tester), Brightness.dark);
+    });
+
+    testWidgets('tapping Automático follows the platform again', (tester) async {
+      await pumpThemed(tester, initial: ThemePreference.dark);
+      expect(brightness(tester), Brightness.dark);
+
+      await tester.tap(find.text('Automático'));
+      await tester.pumpAndSettle();
+
+      expect(brightness(tester), Brightness.light);
+    });
+
+    testWidgets('a failed choice shows the sentence and keeps the theme', (tester) async {
+      final themes = await pumpThemed(tester);
+      themes.failNextCall = Exception('disk-full');
+
+      await tester.tap(find.text('Escuro'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Não foi possível salvar a aparência. Tente de novo.'), findsOneWidget);
+      expect(brightness(tester), Brightness.light);
+    });
+
+    testWidgets('shows the appearance section before the sign-out button', (tester) async {
+      await pumpThemed(tester);
+
+      expect(
+        tester.getTopLeft(find.text('Aparência')).dy,
+        lessThan(tester.getTopLeft(find.byKey(const ValueKey('sign-out'))).dy),
+      );
+    });
+
+    testWidgets('marks the stored choice', (tester) async {
+      await pumpThemed(tester);
+
+      final picker = tester.widget<SegmentedButton<ThemePreference>>(find.byType(SegmentedButton<ThemePreference>));
+      expect(picker.selected, {ThemePreference.light});
     });
   });
 }

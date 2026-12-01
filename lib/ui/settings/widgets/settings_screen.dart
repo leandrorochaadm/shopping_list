@@ -11,8 +11,9 @@ import '../../device_user/widgets/device_user_options.dart';
 import '../view_model/sign_out_view_model.dart';
 import '../view_model/spending_cap_view_model.dart';
 import 'spending_cap_section.dart';
+import 'theme_section.dart';
 
-/// Settings — the month's spending cap (H13), the device user label (H1) and,
+/// Settings — the month's spending cap (H13), the device user label (H1), the appearance (theme) and,
 /// last, "Sair".
 ///
 /// The cap comes first because it is the one thing here that is read and
@@ -39,9 +40,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final messenger = ScaffoldMessenger.of(context);
 
     setState(() => _saving = true);
-    final error = await ref
-        .read(deviceUserViewModelProvider.notifier)
-        .save(name);
+    final error = await ref.read(deviceUserViewModelProvider.notifier).save(name);
     if (!mounted) return;
     setState(() => _saving = false);
 
@@ -108,9 +107,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // phone pulls, and the month's spending comes back updated.
           onRefresh: () async {
             final messenger = ScaffoldMessenger.of(context);
-            final error = await ref
-                .read(spendingCapViewModelProvider(_month).notifier)
-                .refresh();
+            final error = await ref.read(spendingCapViewModelProvider(_month).notifier).refresh();
             if (error != null) {
               messenger.showSnackBar(SnackBar(content: Text(error)));
             }
@@ -163,6 +160,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ),
               },
+              const SizedBox(height: 32),
+              const Divider(),
+              const SizedBox(height: 16),
+              const ThemeSection(),
+              const SizedBox(height: 32),
+              const Divider(),
+              const SizedBox(height: 16),
               const SizedBox(height: 32),
               const Divider(),
               const SizedBox(height: 16),

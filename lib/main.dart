@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:pocketbase/pocketbase.dart';
+import 'package:tekton_core/tekton_core.dart' show AppMotion;
 
 import 'config/app_config.dart';
 import 'config/demo_link.dart';
@@ -18,9 +19,11 @@ import 'data/services/auth_store_hive.dart';
 import 'routing/router.dart';
 import 'ui/auth/widgets/demo_banner.dart';
 import 'ui/core/app_locale.dart';
+import 'ui/core/theme_mode_of.dart';
 import 'ui/core/themes/app_theme.dart';
 import 'ui/core/widgets/misconfigured_app.dart';
 import 'ui/purchase/view_model/pending_purchase_submitter.dart';
+import 'ui/settings/view_model/theme_preference_view_model.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -159,7 +162,8 @@ class ShoppingListApp extends ConsumerWidget {
       scaffoldMessengerKey: _messengerKey,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      themeMode: themeModeOf(ref.watch(themePreferenceViewModelProvider)),
+      themeAnimationDuration: const AppMotion().medium,
       // Portrait phone only (tecnico 7.3, decision 2). Landscape is not
       // preventable on web and is left untested by decision, not by omission.
       routerConfig: ref.watch(appRouterProvider),

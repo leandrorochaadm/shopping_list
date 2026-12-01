@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shopping_list/domain/models/demo_account.dart';
+import 'package:shopping_list/domain/models/theme_preference.dart';
 import 'package:shopping_list/main.dart';
 import 'package:shopping_list/ui/core/themes/app_theme.dart';
 
@@ -11,6 +12,7 @@ import 'helpers/device_user.dart';
 import 'helpers/locale.dart';
 import 'helpers/purchase.dart';
 import 'helpers/shopping_list.dart';
+import 'helpers/theme_preference.dart';
 
 void main() {
   Finder fakeDataBanner() => find.byWidgetPredicate(
@@ -181,5 +183,28 @@ void main() {
 
     expect(find.text('Demonstração: conta de teste, os dados voltam ao original todo dia.'), findsOneWidget);
     expect(find.text('Lista de compras'), findsOneWidget);
+  });
+  testWidgets('the stored preference wins over the platform brightness', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deviceUserOverride(),
+          authOverride(),
+          shoppingListOverride(),
+          catalogOverride(),
+          ...purchaseOverrides(),
+          themePreferenceOverride(initial: ThemePreference.dark),
+        ],
+        child: const ShoppingListApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final theme = Theme.of(tester.element(find.text('Lista de compras')));
+    expect(theme.brightness, Brightness.dark);
+    expect(theme.colorScheme.primary, AppTheme.dark.colorScheme.primary);
   });
 }
