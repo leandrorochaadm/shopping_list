@@ -37,6 +37,19 @@ class ReportSummaryTab extends ConsumerStatefulWidget {
 class _ReportSummaryTabState extends ConsumerState<ReportSummaryTab> {
   bool _showByType = false;
 
+  /// Screen state: the category cascade plays once, on the first report shown.
+  bool _firstLoad = true;
+
+  /// Returns whether this build animates, and turns the flag off AFTER the
+  /// frame without a setState: a rebuild now would cut the cascade.
+  bool _consumeFirstLoad(PeriodReport report) {
+    final animate = _firstLoad;
+    if (_firstLoad && !report.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _firstLoad = false);
+    }
+    return animate;
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(reportViewModelProvider);
@@ -54,9 +67,7 @@ class _ReportSummaryTabState extends ConsumerState<ReportSummaryTab> {
     // And it is watched IN PARALLEL with the report, never summed into it: a
     // failure to read the cap takes the line away and leaves the report
     // standing.
-    final cap = period.wholeMonth == null
-        ? null
-        : ref.watch(spendingCapViewModelProvider(period)).value?.cap;
+    final cap = period.wholeMonth == null ? null : ref.watch(spendingCapViewModelProvider(period)).value?.cap;
 
     // A Builder so the SnackBar finds a context BELOW the Scaffold, which is
     // the screen's, one level up.
@@ -68,9 +79,7 @@ class _ReportSummaryTabState extends ConsumerState<ReportSummaryTab> {
             child: RefreshIndicator(
               onRefresh: () async {
                 final messenger = ScaffoldMessenger.of(context);
-                final error = await ref
-                    .read(reportViewModelProvider.notifier)
-                    .refresh();
+                final error = await ref.read(reportViewModelProvider.notifier).refresh();
                 if (error != null) {
                   messenger.showSnackBar(SnackBar(content: Text(error)));
                 }
@@ -89,6 +98,7 @@ class _ReportSummaryTabState extends ConsumerState<ReportSummaryTab> {
                 ),
                 _ => _Body(
                   report: state.value!,
+                  animateEntrance: _consumeFirstLoad(state.value!),
                   cap: cap,
                   showByType: _showByType,
                   onToggle: () => setState(() => _showByType = !_showByType),
@@ -142,12 +152,14 @@ class _ErrorBody extends ConsumerWidget {
 class _Body extends StatelessWidget {
   const _Body({
     required this.report,
+    required this.animateEntrance,
     required this.cap,
     required this.showByType,
     required this.onToggle,
   });
 
   final PeriodReport report;
+  final bool animateEntrance;
 
   /// The cap in force in this month, or null — a free interval, a month that
   /// never had one, or a cap the read failed on.
@@ -174,11 +186,10 @@ class _Body extends StatelessWidget {
             sections: sections,
             total: report.total,
             onShowDetail: onToggle,
+            animateEntrance: animateEntrance,
             // The "Gastou R$ X" is the total ALREADY on screen (D-k); the cap
             // only answers the "de R$ Y".
-            capLine: cap == null
-                ? null
-                : SpendingCapLine(spent: report.total, cap: cap!),
+            capLine: cap == null ? null : SpendingCapLine(spent: report.total, cap: cap!),
           );
   }
 }

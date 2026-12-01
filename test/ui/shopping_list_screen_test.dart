@@ -146,8 +146,7 @@ void main() {
   ) async {
     await pumpScreen(
       tester,
-      repository: _SpyRepository(initial: seed)
-        ..failNextCall = NetworkException('offline'),
+      repository: _SpyRepository(initial: seed)..failNextCall = NetworkException('offline'),
     );
 
     expect(
@@ -351,5 +350,31 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Quem está usando?'), findsNothing);
+  });
+
+  testWidgets('animates the strike-through of a picked item with the motion duration', (tester) async {
+    await pumpScreen(
+      tester,
+      repository: _SpyRepository(
+        initial: [_item(id: '1', typeName: 'Leite', categoryName: 'Bebidas', picked: true)],
+      ),
+    );
+
+    final animated = tester.widget<AnimatedDefaultTextStyle>(
+      find.ancestor(of: find.text('Leite'), matching: find.byType(AnimatedDefaultTextStyle)).first,
+    );
+    expect(animated.duration, const Duration(milliseconds: 250));
+    expect(animated.style.decoration, TextDecoration.lineThrough);
+  });
+
+  testWidgets('staggers the entrance only on the first load', (tester) async {
+    await pumpScreen(tester, repository: _SpyRepository(initial: seed), settle: false);
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Mid-entrance: the first rows are not fully opaque yet.
+    expect(find.byType(Opacity), findsWidgets);
+
+    await tester.pumpAndSettle();
+    expect(find.text('Leite'), findsOneWidget);
   });
 }

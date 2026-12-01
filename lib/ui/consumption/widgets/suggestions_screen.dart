@@ -14,6 +14,7 @@ import '../../barcode/widgets/scan_notice.dart';
 import '../../catalog/view_model/catalog_view_model.dart';
 import '../../core/app_failure.dart';
 import '../../core/error_translation.dart';
+import '../../core/widgets/entrance_stagger.dart';
 import '../../core/widgets/main_bottom_bar.dart';
 import '../../core/widgets/main_menu.dart';
 import '../../core/widgets/message_view.dart';
@@ -54,6 +55,9 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen> {
   final _selected = <String>{};
 
   bool _adding = false;
+
+  /// Screen state: the entrance cascade plays once, on the first list shown.
+  bool _firstLoad = true;
 
   /// The sentence of the last read, above the list. Outside the area that
   /// scrolls, so it is visible wherever the list is.
@@ -202,6 +206,11 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen> {
     // The button floats only over a list with something to tick: loading,
     // error and the empty pantry have nothing a tap could do.
     final lines = state.hasValue ? state.value! : null;
+    final animateEntrance = _firstLoad;
+    if (_firstLoad && lines != null && lines.isNotEmpty) {
+      // No setState: a rebuild now would cut the cascade in the middle.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _firstLoad = false);
+    }
     final chosen = lines?.where((line) => _selected.contains(line.type.id)).toIList();
 
     return Scaffold(
@@ -251,6 +260,7 @@ class _SuggestionsScreenState extends ConsumerState<SuggestionsScreen> {
                   AsyncError(:final error) when !state.hasValue => _ErrorBody(error: error),
                   _ => _Body(
                     lines: state.value!,
+                    animateEntrance: animateEntrance,
                     onTheList: _onTheList(),
                     listItems: ref.watch(shoppingListViewModelProvider).value ?? const IList<ShoppingListItem>.empty(),
                     selected: _selected,
@@ -318,6 +328,7 @@ class _ErrorBody extends ConsumerWidget {
 class _Body extends StatelessWidget {
   const _Body({
     required this.lines,
+    required this.animateEntrance,
     required this.onTheList,
     required this.listItems,
     required this.selected,
@@ -327,6 +338,7 @@ class _Body extends StatelessWidget {
   });
 
   final IList<MonthlyAverage> lines;
+  final bool animateEntrance;
   final IMap<String, ShoppingListItem> onTheList;
   final IList<ShoppingListItem> listItems;
   final Set<String> selected;
@@ -348,6 +360,7 @@ class _Body extends StatelessWidget {
     // Not a ListView: it only builds the rows near the viewport, and
     // `Scrollable.ensureVisible` needs the context of the row that was read.
     // The pantry is short (the types bought in three months).
+    var index = 0;
     return SingleChildScrollView(
       key: const ValueKey('pantry-lines'),
       physics: const AlwaysScrollableScrollPhysics(),
@@ -360,11 +373,16 @@ class _Body extends StatelessWidget {
           // walked. Never "do mais comprado para o menos comprado": 12 unidades
           // de papel higiênico não são "mais" que 5 kg de arroz.
           for (final group in groupAveragesByCategory(lines)) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text(group.category.name, style: Theme.of(context).textTheme.titleSmall),
+            EntranceStagger(
+              index: index++,
+              enabled: animateEntrance,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                child: Text(group.category.name, style: Theme.of(context).textTheme.titleSmall),
+              ),
             ),
-            for (final line in group.lines) _tile(line),
+            for (final line in group.lines)
+              EntranceStagger(index: index++, enabled: animateEntrance, child: _tile(line)),
           ],
           // Room for the floating button, so it never hides the last row.
           const SizedBox(height: 88),

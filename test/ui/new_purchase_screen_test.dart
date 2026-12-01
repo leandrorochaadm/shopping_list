@@ -185,6 +185,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('swaps the purchase total with an AnimatedSwitcher', (tester) async {
+    await pumpScreen(tester);
+
+    final switcher = tester.widget<AnimatedSwitcher>(
+      find.ancestor(of: find.text(r'R$ 0,00'), matching: find.byType(AnimatedSwitcher)).first,
+    );
+    expect(switcher.duration, const Duration(milliseconds: 250));
+  });
+
   testWidgets('opens with today and an empty purchase', (tester) async {
     await pumpScreen(tester);
 

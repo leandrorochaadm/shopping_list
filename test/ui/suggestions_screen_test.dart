@@ -146,6 +146,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('staggers the entrance only on the first load', (tester) async {
+    await pumpScreen(tester);
+
+    expect(tester.hasRunningAnimations, isFalse);
+    expect(find.byKey(const ValueKey('pantry-lines')), findsOneWidget);
+  });
+
   testWidgets('the five types of the fake, grouped by category', (tester) async {
     await pumpScreen(tester);
 

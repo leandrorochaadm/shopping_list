@@ -7,6 +7,7 @@ import '../../../domain/models/shopping_list_item.dart';
 import '../../../routing/routes.dart';
 import '../../core/error_translation.dart';
 import '../../core/app_failure.dart';
+import '../../core/widgets/entrance_stagger.dart';
 import '../../core/widgets/main_bottom_bar.dart';
 import '../../core/widgets/main_menu.dart';
 import '../../core/widgets/message_view.dart';
@@ -49,8 +50,7 @@ class ShoppingListScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Recarregar',
-            onPressed: () =>
-                ref.read(shoppingListViewModelProvider.notifier).refresh(),
+            onPressed: () => ref.read(shoppingListViewModelProvider.notifier).refresh(),
           ),
         ],
       ),
@@ -63,9 +63,7 @@ class ShoppingListScreen extends ConsumerWidget {
               child: RefreshIndicator(
                 onRefresh: () async {
                   final messenger = ScaffoldMessenger.of(context);
-                  final error = await ref
-                      .read(shoppingListViewModelProvider.notifier)
-                      .refresh();
+                  final error = await ref.read(shoppingListViewModelProvider.notifier).refresh();
                   if (error != null) {
                     messenger.showSnackBar(SnackBar(content: Text(error)));
                   }
@@ -77,9 +75,10 @@ class ShoppingListScreen extends ConsumerWidget {
                   AsyncLoading() when !state.hasValue => const Center(
                     child: CircularProgressIndicator(),
                   ),
-                  AsyncError(:final error, :final stackTrace)
-                      when !state.hasValue =>
-                    _ErrorBody(error: error, stackTrace: stackTrace),
+                  AsyncError(:final error, :final stackTrace) when !state.hasValue => _ErrorBody(
+                    error: error,
+                    stackTrace: stackTrace,
+                  ),
                   _ => _Body(items: state.value!),
                 },
               ),
@@ -153,8 +152,7 @@ class _ErrorBody extends ConsumerWidget {
       MessageView(translateFailure(AppFailure.from(error), 'abrir a lista')),
       Center(
         child: FilledButton(
-          onPressed: () =>
-              ref.read(shoppingListViewModelProvider.notifier).refresh(),
+          onPressed: () => ref.read(shoppingListViewModelProvider.notifier).refresh(),
           child: const Text('Tentar de novo'),
         ),
       ),
@@ -162,13 +160,22 @@ class _ErrorBody extends ConsumerWidget {
   );
 }
 
-class _Body extends ConsumerWidget {
+class _Body extends ConsumerStatefulWidget {
   const _Body({required this.items});
 
   final IList<ShoppingListItem> items;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Body> createState() => _BodyState();
+}
+
+class _BodyState extends ConsumerState<_Body> {
+  // Screen state, never the ViewModel's: the entrance cascade plays once.
+  bool _firstLoad = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
     if (items.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -176,25 +183,38 @@ class _Body extends ConsumerWidget {
       );
     }
 
+    final animate = _firstLoad;
+    if (_firstLoad) {
+      // No setState: a rebuild now would cut the cascade in the middle.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _firstLoad = false);
+    }
+
+    var index = 0;
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
         for (final group in groupByCategory(items)) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Text(
-              group.category.name,
-              style: Theme.of(context).textTheme.titleSmall,
+          EntranceStagger(
+            index: index++,
+            enabled: animate,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text(
+                group.category.name,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
             ),
           ),
           for (final item in group.items)
-            ShoppingListTile(
-              key: ValueKey(item.id),
-              item: item,
-              onTogglePicked: () => ref
-                  .read(shoppingListViewModelProvider.notifier)
-                  .togglePicked(item),
-              onOpen: () => ItemDialog.show(context, item),
+            EntranceStagger(
+              index: index++,
+              enabled: animate,
+              child: ShoppingListTile(
+                key: ValueKey(item.id),
+                item: item,
+                onTogglePicked: () => ref.read(shoppingListViewModelProvider.notifier).togglePicked(item),
+                onOpen: () => ItemDialog.show(context, item),
+              ),
             ),
         ],
         // Room for the floating button, so it never hides the last row.

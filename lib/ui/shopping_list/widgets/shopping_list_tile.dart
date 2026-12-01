@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:tekton_core/tekton_core.dart';
 
 import '../../../domain/models/shopping_list_item.dart';
 
@@ -37,13 +38,18 @@ class ShoppingListTile extends StatelessWidget {
           onChanged: (_) => onTogglePicked(),
         ),
       ),
-      title: Text(
-        item.effectiveLabel,
-        // Picking something up is only a visual strike-through: it registers
-        // no purchase and never takes the item off the list.
+      // Picking something up is only a visual strike-through: it registers
+      // no purchase and never takes the item off the list.
+      title: AnimatedDefaultTextStyle(
+        duration: context.duration((m) => m.medium),
+        curve: context.motion.standard,
         style: item.picked
-            ? theme.textTheme.bodyLarge?.copyWith(decoration: TextDecoration.lineThrough, color: theme.disabledColor)
-            : theme.textTheme.bodyLarge,
+            ? theme.textTheme.bodyLarge!.copyWith(decoration: TextDecoration.lineThrough, color: theme.disabledColor)
+            : theme.textTheme.bodyLarge!,
+        child: Text(
+          item.effectiveLabel,
+          style: item.picked ? const TextStyle(decoration: TextDecoration.lineThrough) : null,
+        ),
       ),
       subtitle: item.notFound ? const Text('(não encontrei)') : null,
       trailing: Row(

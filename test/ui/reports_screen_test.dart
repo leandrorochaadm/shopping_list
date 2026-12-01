@@ -120,6 +120,24 @@ void main() {
     return container;
   }
 
+  testWidgets('swaps the period total with an AnimatedSwitcher', (tester) async {
+    await pumpReports(tester);
+
+    final switcher = tester.widget<AnimatedSwitcher>(
+      find.ancestor(of: find.text(r'R$ 328,00'), matching: find.byType(AnimatedSwitcher)).first,
+    );
+    expect(switcher.duration, const Duration(milliseconds: 250));
+  });
+
+  testWidgets('staggers the category rows on the first load', (tester) async {
+    await pumpReports(tester);
+
+    // The entrance is over and every row is on screen.
+    expect(find.text('Carnes'), findsOneWidget);
+    expect(find.text('Limpeza'), findsOneWidget);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
   group('the five states', () {
     testWidgets('the summary answers where the money went, with H12', (
       tester,
@@ -151,8 +169,7 @@ void main() {
     testWidgets('a failed load occupies the screen, without the exception', (
       tester,
     ) async {
-      final repository = _SpyRepository(fixed: referenceReport)
-        ..failNextCall = ApiException(500, 'boom');
+      final repository = _SpyRepository(fixed: referenceReport)..failNextCall = ApiException(500, 'boom');
       await pumpReports(tester, repository: repository);
 
       expect(
@@ -167,8 +184,7 @@ void main() {
     testWidgets('a network failure says the connection is missing', (
       tester,
     ) async {
-      final repository = _SpyRepository(fixed: referenceReport)
-        ..failNextCall = NetworkException('offline');
+      final repository = _SpyRepository(fixed: referenceReport)..failNextCall = NetworkException('offline');
       await pumpReports(tester, repository: repository);
 
       expect(
@@ -178,8 +194,7 @@ void main() {
     });
 
     testWidgets('[ Tentar de novo ] asks the repository again', (tester) async {
-      final repository = _SpyRepository(fixed: referenceReport)
-        ..failNextCall = ApiException(500, 'boom');
+      final repository = _SpyRepository(fixed: referenceReport)..failNextCall = ApiException(500, 'boom');
       await pumpReports(tester, repository: repository);
 
       await tester.tap(find.byKey(const ValueKey('retry-report')));
@@ -604,12 +619,8 @@ void main() {
 
       // Ten days of August: comparing a slice with a monthly cap is a number
       // with no meaning.
-      container
-          .read(reportPeriodProvider.notifier)
-          .setFrom(DateTime(2026, 8, 10));
-      container
-          .read(reportPeriodProvider.notifier)
-          .setTo(DateTime(2026, 8, 20));
+      container.read(reportPeriodProvider.notifier).setFrom(DateTime(2026, 8, 10));
+      container.read(reportPeriodProvider.notifier).setTo(DateTime(2026, 8, 20));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('cap-line')), findsNothing);

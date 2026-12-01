@@ -978,7 +978,10 @@ class _PurchaseFooter extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('Total da compra', style: theme.textTheme.titleMedium),
-                  Text(formatMoney(total), style: theme.textTheme.titleMedium),
+                  AnimatedSwitcher(
+                    duration: context.duration((m) => m.medium),
+                    child: Text(formatMoney(total), key: ValueKey<Money>(total), style: theme.textTheme.titleMedium),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
