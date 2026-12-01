@@ -25,12 +25,17 @@ PB_ZIP := pocketbase_$(PB_VERSION)_$(PB_OS)_$(PB_CPU).zip
 PB_URL := https://github.com/pocketbase/pocketbase/releases/download/v$(PB_VERSION)
 SHA256 := $(if $(shell command -v sha256sum),sha256sum,shasum -a 256)
 
-.PHONY: run phone api seed help setup pb-install pb-migrate pb-superuser \
-	pb-serve pb-reset config run-android test test-tool check build-web build-apk hooks
+.PHONY: run run-prod phone api seed help setup pb-install pb-migrate pb-superuser \
+	pb-serve pb-reset config run-android test test-tool check build-web build-apk hooks \
+	demo-seed demo-seed-dry-run demo-timer-install
 
 # The app against the local PocketBase, starting it if it is not up.
 run:
 	tool/local_dev/run.sh
+
+# The app against the PRODUCTION PocketBase (real data).
+run-prod: $(PROD_CONFIG)
+	CONFIG_FILE=$(PROD_CONFIG) tool/local_dev/run.sh
 
 # A release build for the iPhone against the local PocketBase, over HTTPS on the tailnet.
 phone:
@@ -98,3 +103,18 @@ build-web: ## Build the web release (needs config/prod.json)
 
 build-apk: ## Build the Android release (needs config/prod.json)
 	flutter build apk --release --dart-define-from-file=$(PROD_CONFIG)
+
+# ── Demo account (portfolio): run ON the VPS, in /home/deploy/projects/shopping_list ──
+DEMO_UNITS := tool/systemd/shopping-list-demo-reset.service tool/systemd/shopping-list-demo-reset.timer
+
+demo-seed: ## VPS only: recreate the demo account on the production PocketBase
+	uv run tool/seed_demo.py
+
+demo-seed-dry-run: ## Show what demo-seed would do, touching nothing
+	uv run tool/seed_demo.py --dry-run
+
+demo-timer-install: ## VPS only: install the daily demo reset (04:00 Brasília)
+	sudo install -m 644 $(DEMO_UNITS) /etc/systemd/system/
+	sudo systemctl daemon-reload
+	sudo systemctl enable --now shopping-list-demo-reset.timer
+	systemctl list-timers shopping-list-demo-reset.timer --no-pager

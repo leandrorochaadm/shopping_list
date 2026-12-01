@@ -1,0 +1,22 @@
+# Puts the shared demo account (demo@tektonsoftware.com.br) back to the original
+# sample data. Started by shopping-list-demo-reset.timer; install: `make demo-timer-install`.
+#
+# System unit (not a user unit): user "deploy" has Linger=no, so a user unit would not start without a login.
+# User=deploy because the clone and uv live in /home/deploy. The script calls `sudo -n runuser -u pocketbase`
+# for the temporary superuser, so NoNewPrivileges is NOT set (it would block sudo).
+# The code does NOT update itself: `git pull --ff-only` in the clone after a push.
+[Unit]
+Description=Lista de compras: reset of the demo account
+Wants=network-online.target
+After=network-online.target pocketbase-shop.service
+Requires=pocketbase-shop.service
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+WorkingDirectory=/home/deploy/projects/shopping_list
+Environment=PATH=/home/deploy/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/deploy/.local/bin/uv run --script tool/seed_demo.py
+TimeoutStartSec=10min
+PrivateTmp=yes

@@ -24,7 +24,9 @@ produção, escrito por uma pessoa só.
      é permissiva — quem abre o link lê e escreve. Quando `dev` nascer, nada
      neste README muda: os dois secrets deixam de repetir o par de produção.
 --------------------------------------------------------------------------- -->
-**[▶ Abrir o app](https://shopping-list-ci3.pages.dev)** · ambiente de demonstração.
+**[▶ Testar sem criar conta](https://shopping-list-ci3.pages.dev/?demo=1)** · entra direto numa conta de
+demonstração, com dados de exemplo que voltam ao original todo dia às 4h (Brasília).
+**[Abrir o app](https://shopping-list-ci3.pages.dev)** · tela de login, com o botão "Testar sem criar conta".
 Instale pelo Safari em *Compartilhar → Adicionar à Tela de Início* — foi desenhado para o
 PWA instalado, não para aba de navegador.
 
@@ -442,6 +444,31 @@ flutter run -d chrome \
 > separado, e um deploy só passa a valer na abertura seguinte do app.
 
 ---
+
+### Conta de demonstração (portfólio)
+
+`https://shopping-list-ci3.pages.dev/?demo=1` entra sozinho na conta compartilhada
+`demo@tektonsoftware.com.br` / `demo1234` (pública de propósito, a mesma em todos os apps do
+portfólio; no app, `lib/domain/models/demo_account.dart`). Se o aparelho já tem uma sessão
+salva, o link não a troca. Enquanto a conta demo está aberta, uma faixa no topo avisa que os
+dados voltam ao original todo dia. O servidor impede a conta demo de trocar o próprio e-mail
+ou senha e de se apagar (`pocketbase/pb_migrations/1792800500_demo_account_guard.js`).
+
+Os dados de exemplo vêm do `tool/seed_demo.py`, que roda **na VPS**, ao lado do PocketBase de
+produção (`127.0.0.1:8097`, `/opt/pocketbase/shop`), sem túnel. Ele cria um superusuário
+temporário, apaga só os registros da conta demo e a recria, grava tudo **como a conta demo**
+(com as regras de dono) e apaga o superusuário no fim.
+
+```bash
+# na VPS, em /home/deploy/projects/shopping_list (depois de git pull --ff-only)
+make demo-seed-dry-run     # mostra o que faria, sem tocar em nada
+make demo-seed             # recria a conta demo agora
+make demo-timer-install    # instala o reset diário das 4h de Brasília (systemd)
+```
+
+O timer é `tool/systemd/shopping-list-demo-reset.timer` (`OnCalendar=*-*-* 04:00:00
+America/Sao_Paulo`). Para conferir: `systemctl list-timers shopping-list-demo-reset.timer` e
+`journalctl -u shopping-list-demo-reset.service -n 50`.
 
 ## O processo
 

@@ -1,0 +1,13 @@
+# Daily reset of the demo account at 04:00 Brasília time. The zone is in OnCalendar,
+# so this is already Brasília time (07:00 UTC): do not convert.
+[Unit]
+Description=Lista de compras: daily reset of the demo account (04:00 Brasília)
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 America/Sao_Paulo
+AccuracySec=1min
+# Runs the reset missed while the VPS was off.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
